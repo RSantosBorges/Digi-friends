@@ -1,0 +1,32 @@
+{
+  "solo": [
+    [
+      ["{usuario}, deixo um dado da RAM no prato pra você?", "Guarda um", "Pode comer", "Guardei na gaveta menos volátil.", "Vou mastigar devagar pra não corromper."],
+      ["Ouvi um DigiOvo estalar. Era só o teclado, mas fiquei olhando até a próxima tecla."]
+    ],
+    [
+      ["Os downloads tão fraquinhos hoje. Quer recarregar minha energia?", "Pulinho de carga", "Descanso", "Pulei duas vezes. A segunda foi só o indicador!", "Botei o rabo em modo economia."],
+      ["Meu Digivice mostrou uma barra azul. Apostei corrida com ela e perdi pro Wi-Fi."]
+    ],
+    [
+      ["{usuario}, aprova um lanche de dados da RAM na ronda?", "Um só", "Melhor não", "Combinado. O segundo fica em quarentena.", "Então vou atrás de um cache crocante."],
+      ["Um DigiOvo na portaria. Deixei um aviso: frágil, pode digievoluir."]
+    ]
+  ],
+  "0-1": [
+    {"turns": [[1, "Achei um dado da RAM. Será que dá pra digievoluir com um só?"], [0, "Com um só dá pra digievoluir o lanche. Divide comigo?"]], "action": "sit"},
+    {"turns": [[0, "Se o Digivice apitar de novo, é sinal de aventura?"], [1, "Se apitar três vezes, é meu treino de largada. Já foi a segunda."]], "action": "hop"}
+  ],
+  "0-2": [
+    {"turns": [[2, "O relatório diz que tem um DigiOvo na ronda."], [0, "Posso escutar a casca?"], [2, "Pode. O regulamento proíbe só rugir de volta."]], "action": "rest"},
+    {"turns": [[0, "Achei um cantinho que parece a Ilha Arquivo."], [2, "Tem proteção contra quedas?"], [0, "Tem. Se você esticar a cauda, vira corrimão."]], "action": "hop"}
+  ],
+  "1-2": [
+    {"turns": [[1, "Os downloads tão baixos. Perdi metade da energia!"], [2, "Só metade? Você passou por mim duas vezes."], [1, "Na segunda eu usei a reserva."]], "action": "bump"},
+    {"turns": [[2, "Não dá pra treinar digievolução mastigando todos os dados da RAM."], [1, "E se eu deixar um pro computador?"], [2, "Deixa dois. Um deles pode ser a lista de compras."]], "action": "rest"}
+  ],
+  "0-1-2": [
+    {"turns": [[0, "Trouxe três dados da RAM pra dividir."], [1, "Eu pego o que combina com meu Digivice!"], [2, "Eu registro a divisão antes que vire memória volátil."]], "action": "sit"},
+    {"turns": [[1, "Quem topa uma expedição pra Ilha Arquivo?"], [2, "Só se a gente fizer backup do mapa antes."], [0, "Fiz duas cópias. Uma em cada orelha."]], "action": "hop"}
+  ]
+}

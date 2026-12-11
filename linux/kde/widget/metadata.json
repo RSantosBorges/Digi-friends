@@ -1,0 +1,12 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "io.prismstation.digibobos",
+    "Name": "Digibobos",
+    "Description": "Lopmon, Veemon e Growlmon na área de trabalho",
+    "Icon": "face-smile",
+    "Category": "Fun and Games",
+    "Version": "1.5.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

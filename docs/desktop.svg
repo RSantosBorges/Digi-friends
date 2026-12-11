@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="455" viewBox="0 0 900 455" role="img" aria-labelledby="t d">
+  <title id="t">DigiFriends desktop controls</title>
+  <desc id="d">Schematic desktop with two independent speech bubbles, a drag gesture and the tray.</desc>
+  <rect width="900" height="455" rx="24" fill="#111927"/>
+  <rect x="44" y="36" width="812" height="383" rx="15" fill="#1d3145" stroke="#536b87" stroke-width="2"/>
+  <path d="M45 304Q190 177 360 282T650 251T854 181V408H45Z" fill="#263e57"/>
+  <rect x="45" y="378" width="810" height="41" rx="9" fill="#192431"/>
+  <g fill="#10202e" stroke-width="2">
+    <path d="M124 113H335Q345 113 345 123V197Q345 207 335 207H256L237 228V207H124Q114 207 114 197V123Q114 113 124 113Z" stroke="#dba5d5"/>
+    <path d="M390 156H583Q593 156 593 166V231Q593 241 583 241H507L488 258V241H390Q380 241 380 231V166Q380 156 390 156Z" stroke="#81bfee"/>
+  </g>
+  <path d="M142 147h160m-160 12h105m158 28h144m-144 13h113" fill="none" stroke="#7f96ae" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#a16f9d"><rect x="143" y="177" width="66" height="17" rx="4"/><rect x="218" y="177" width="66" height="17" rx="4"/></g>
+  <circle cx="237" cy="288" r="29" fill="#dba5d5"/>
+  <circle cx="489" cy="292" r="29" fill="#81bfee"/>
+  <circle cx="685" cy="318" r="27" fill="#eba58d"/>
+  <path d="M712 315Q745 299 793 289L783 280M793 289L789 301" fill="none" stroke="#ffe3c4" stroke-width="4" stroke-linecap="round"/>
+  <rect x="748" y="389" width="27" height="20" rx="5" fill="#87ddd0"/>
+  <g font-family="sans-serif" font-size="20" font-weight="700" text-anchor="middle" fill="#101924">
+    <circle cx="102" cy="116" r="15" fill="#fcf0ac"/><text x="102" y="123">1</text>
+    <circle cx="747" cy="262" r="15" fill="#fcf0ac"/><text x="747" y="269">2</text>
+    <circle cx="799" cy="398" r="15" fill="#fcf0ac"/><text x="799" y="405">3</text>
+  </g>
+</svg>

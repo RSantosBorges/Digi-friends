@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="paused" type="Bool"><default>false</default></entry>
+    <entry name="tuckedAway" type="Bool"><default>false</default></entry>
+    <entry name="veemonHidden" type="Bool"><default>false</default></entry>
+    <entry name="partyRequest" type="Int"><default>0</default></entry>
+    <entry name="growlmonHidden" type="Bool"><default>false</default></entry>
+    <entry name="lopmonGrowlmonRequest" type="Int"><default>0</default></entry>
+    <entry name="veemonGrowlmonRequest" type="Int"><default>0</default></entry>
+    <entry name="accountName" type="String"><default>amigo</default></entry>
+    <entry name="trioRequest" type="Int"><default>0</default></entry>
+  </group>
+</kcfg>

@@ -1,0 +1,5 @@
+/target/
+/build/
+/arte-local/
+/downloads/
+__pycache__/

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="356" viewBox="0 0 860 356" role="img" aria-labelledby="t d">
+  <title id="t">DigiFriends tray menu</title>
+  <desc id="d">Schematic menu illustrating invitations, pause, visibility and quit.</desc>
+  <rect width="860" height="356" rx="24" fill="#111927"/>
+  <rect x="222" y="33" width="418" height="257" rx="14" fill="#24344a" stroke="#536d88" stroke-width="2"/>
+  <rect x="222" y="306" width="418" height="36" rx="9" fill="#1b293a"/>
+  <rect x="596" y="314" width="26" height="20" rx="5" fill="#87ddd0"/>
+  <g fill="none" stroke="#a8c2d3" stroke-width="3" stroke-linecap="round">
+    <circle cx="264" cy="65" r="5"/><circle cx="279" cy="65" r="5"/><circle cx="271" cy="80" r="5"/>
+    <path d="M263 123V141M276 123V141M256 186Q270 172 289 186Q271 201 256 186Z"/>
+    <circle cx="272" cy="186" r="3"/>
+    <path d="M280 238H257V259H280M274 248H294M285 240L294 248L285 256"/>
+    <path d="M311 72h245m-245 59h159m-159 57h202m-202 61h118" stroke="#91acc2" stroke-width="7"/>
+  </g>
+  <g fill="#fcf0ac">
+    <circle cx="608" cy="72" r="13"/><circle cx="608" cy="131" r="13"/>
+    <circle cx="608" cy="188" r="13"/><circle cx="608" cy="249" r="13"/>
+  </g>
+  <g font-family="sans-serif" text-anchor="middle" font-weight="700" font-size="18" fill="#101924">
+    <text x="608" y="78">1</text><text x="608" y="137">2</text><text x="608" y="194">3</text><text x="608" y="255">4</text>
+  </g>
+</svg>
