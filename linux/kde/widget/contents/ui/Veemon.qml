@@ -13,10 +13,24 @@ Item {
     required property bool paused
     required property bool pairBusy
     required property string accountName
+    required property string language
     property bool isGrowlmon: false
     readonly property string petName: isGrowlmon ? "Growlmon" : "Veemon"
     readonly property string assetFolder: isGrowlmon ? "growlmon" : "veemon"
-    readonly property var choices: isGrowlmon ? Lines.growlmon : Lines.veemon
+    readonly property var choices: language === "pt" ? (isGrowlmon ? Lines.growlmon : Lines.veemon)
+        : Lines.localized[language].solo[isGrowlmon ? 2 : 1]
+    property bool languageReady: false
+    onLanguageChanged: {
+        if (!languageReady) return
+        endSpeech.stop()
+        speaking = false
+        reply = ""
+        line = ({text:""})
+        lastLine = -1
+    }
+    function wording(portuguese, english, spanish) {
+        return language === "en" ? english : language === "es" ? spanish : portuguese
+    }
     property bool dragging: false
     property bool pressed: false
     property bool speaking: false
@@ -138,7 +152,7 @@ Item {
         approaching = false; arrived = false; hurt = false
         jump.stop(); lift = 0; crouching = false
     }
-    Component.onCompleted: seed()
+    Component.onCompleted: { seed(); languageReady = true }
     onStageChanged: seed()
     onMaxXChanged: if (stage) x = clampX(x)
     onMaxYChanged: if (stage) { y = clampY(y); targetY = clampY(targetY) }
@@ -216,7 +230,7 @@ Item {
         color: "#d922344a"; border.color: "#6898d9de"
         visible: !pet.showLarge && (cursor.containsMouse || pet.paused)
         Text { id: label; anchors.centerIn: parent; color: "#e8fcff"; font.pixelSize: 11
-            text: pet.paused ? pet.petName + "  ·  Pausado" : pet.petName }
+            text: pet.paused ? pet.petName + "  ·  " + pet.wording("Pausado", "Paused", "En pausa") : pet.petName }
     }
     MouseArea {
         id: cursor
@@ -261,8 +275,8 @@ Item {
     }
     Controls.Menu {
         id: petMenu
-        Controls.MenuItem { text: pet.isGrowlmon ? "Chamar a turma" : "Chamar Lopmon"; enabled: !pet.paused; onTriggered: pet.meetRequested() }
-        Controls.MenuItem { text: pet.paused ? "Retomar a turma" : "Pausar a turma"; onTriggered: pet.pauseRequested() }
-        Controls.MenuItem { text: "Guardar " + pet.petName; onTriggered: pet.hideRequested() }
+        Controls.MenuItem { text: pet.isGrowlmon ? pet.wording("Chamar a turma", "Invite the group", "Invitar al grupo") : pet.wording("Chamar Lopmon", "Invite Lopmon", "Invitar a Lopmon"); enabled: !pet.paused; onTriggered: pet.meetRequested() }
+        Controls.MenuItem { text: pet.paused ? pet.wording("Retomar a turma", "Resume the group", "Reanudar al grupo") : pet.wording("Pausar a turma", "Pause the group", "Pausar al grupo"); onTriggered: pet.pauseRequested() }
+        Controls.MenuItem { text: pet.wording("Guardar ", "Hide ", "Ocultar a ") + pet.petName; onTriggered: pet.hideRequested() }
     }
 }

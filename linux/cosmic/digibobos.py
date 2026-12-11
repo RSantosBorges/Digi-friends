@@ -8,6 +8,7 @@ from pathlib import Path
 import pwd
 import signal
 import sys
+import tempfile
 import time
 
 import cairo
@@ -23,6 +24,25 @@ from gi.repository import AppIndicator3, Gdk, GLib, GLibUnix, Gtk, GtkLayerShell
 
 BASE = Path(__file__).resolve().parent
 NAMES = ("Lopmon", "Veemon", "Growlmon")
+LANGUAGE_NAMES = {"pt": "Português", "en": "English", "es": "Español"}
+LANGUAGE_IDS = {"pt": 0, "en": 1, "es": 2}
+MENU_TEXT = {
+    "pt": {
+        "language": "Idioma", "pause": "Pausar", "resume": "Voltar a passear",
+        "hide": "Esconder todos", "show": "Mostrar todos",
+        "invite": "Convidar pra conversar", "quit": "Sair", "friend": "amigo",
+    },
+    "en": {
+        "language": "Language", "pause": "Pause", "resume": "Keep wandering",
+        "hide": "Hide everyone", "show": "Show everyone",
+        "invite": "Invite friends to chat", "quit": "Quit", "friend": "friend",
+    },
+    "es": {
+        "language": "Idioma", "pause": "Pausar", "resume": "Seguir paseando",
+        "hide": "Ocultar a todos", "show": "Mostrar a todos",
+        "invite": "Invitar a charlar", "quit": "Salir", "friend": "amigo",
+    },
+}
 COLORS = ((.92, .65, .76), (.51, .79, 1), (1, .57, .50))
 GROUPS = ((0, 1), (0, 2), (1, 2), (0, 1, 2))
 LOPMON = tuple(f"small-{i}.png" for i in range(15)) + tuple(f"portrait-{i}.png" for i in range(5))
@@ -61,6 +81,7 @@ def load_engine():
         "resize": (c.c_bool, c.c_void_p, c.c_int, c.c_int),
         "tick": (c.c_bool, c.c_void_p, c.c_double),
         "pause": (c.c_bool, c.c_void_p), "hide": (c.c_bool, c.c_void_p),
+        "language": (c.c_bool, c.c_void_p, c.c_int),
         "pet": (None, c.c_void_p, c.c_size_t, c.c_bool),
         "invite": (c.c_bool, c.c_void_p, c.c_size_t),
         "view": (None, c.c_void_p, c.POINTER(Snapshot)),
@@ -80,11 +101,42 @@ def load_engine():
     return core
 
 
+def language_path():
+    configured = os.environ.get("XDG_CONFIG_HOME")
+    config = Path(configured) if configured else Path.home() / ".config"
+    if not config.is_absolute():
+        config = Path.home() / ".config"
+    return config / "digi-friends" / "cosmic-language"
+
+
+def load_language(path):
+    try:
+        value = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return "pt"
+    return value if value in LANGUAGE_IDS else "pt"
+
+
+def save_language(path, language):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pending = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent, prefix=".cosmic-language-", mode="w", encoding="ascii", delete=False,
+        ) as stream:
+            pending = Path(stream.name)
+            stream.write(language + "\n")
+        pending.replace(path)
+    finally:
+        if pending is not None:
+            pending.unlink(missing_ok=True)
+
+
 def account_name():
     try:
         account = pwd.getpwuid(os.getuid())
     except KeyError:
-        return os.environ.get("USER") or "amigo"
+        return os.environ.get("USER")
     name = account.pw_gecos.split(",")[0].strip()
     return name.split()[0] if name else account.pw_name
 
@@ -103,11 +155,14 @@ def hit(box, x, y):
 
 
 class Desktop:
-    def __init__(self, testing=False):
+    def __init__(self, testing=False, config_path=None):
         self.core = load_engine()
         # The smoke test uses a seed with an offer on the first click for all three.
         seed = 15 if testing else time.monotonic_ns() ^ os.getpid()
         self.state = self.core.new(seed)
+        self.language_path = config_path if config_path is not None else language_path()
+        self.language = load_language(self.language_path)
+        self.core.language(self.state, LANGUAGE_IDS[self.language])
         self.snapshot = Snapshot()
         self.name = account_name()
         self.paused = self.hidden = False
@@ -156,33 +211,73 @@ class Desktop:
             parent.append(row)
             return row
 
-        self.pause_item = item(self.menu, "Pausar", self.pause)
-        self.hide_item = item(self.menu, "Esconder todos", self.hide)
-        launcher = Gtk.MenuItem.new_with_label("Convidar pra conversar")
+        self.pause_item = item(self.menu, "", self.pause)
+        self.hide_item = item(self.menu, "", self.hide)
+        self.invite_item = Gtk.MenuItem.new()
         groups = Gtk.Menu()
         for index, members in enumerate(GROUPS):
             label = " + ".join(NAMES[i] for i in members)
             item(groups, label, lambda index=index: self.invite(index))
-        launcher.set_submenu(groups)
-        self.menu.append(launcher)
+        self.invite_item.set_submenu(groups)
+        self.menu.append(self.invite_item)
         self.menu.append(Gtk.SeparatorMenuItem())
         for i, name in enumerate(NAMES):
             flag = Gtk.CheckMenuItem.new_with_label(name)
             flag.set_active(True)
             flag.connect("toggled", lambda m, i=i: self.toggle_pet(i, m.get_active()))
             self.menu.append(flag)
+
         self.menu.append(Gtk.SeparatorMenuItem())
-        item(self.menu, "Sair", Gtk.main_quit)
+        self.language_item = Gtk.MenuItem.new()
+        languages = Gtk.Menu()
+        self.language_rows = {}
+        group = None
+        for code, name in LANGUAGE_NAMES.items():
+            row = Gtk.RadioMenuItem.new_with_label_from_widget(group, name)
+            languages.append(row)
+            self.language_rows[code] = row
+            group = row
+        self.language_rows[self.language].set_active(True)
+        for code, row in self.language_rows.items():
+            row.connect("toggled", self.select_language, code)
+        self.language_item.set_submenu(languages)
+        self.menu.append(self.language_item)
+
+        self.menu.append(Gtk.SeparatorMenuItem())
+        self.quit_item = item(self.menu, "", Gtk.main_quit)
+        self.refresh_menu()
         self.menu.show_all()
+
+    def refresh_menu(self):
+        text = MENU_TEXT[self.language]
+        self.pause_item.set_label(text["resume"] if self.paused else text["pause"])
+        self.hide_item.set_label(text["show"] if self.hidden else text["hide"])
+        self.invite_item.set_label(text["invite"])
+        self.language_item.set_label(text["language"])
+        self.quit_item.set_label(text["quit"])
+
+    def select_language(self, item, code):
+        if not item.get_active() or self.language == code:
+            return
+        if not self.core.language(self.state, LANGUAGE_IDS[code]):
+            return
+        self.language = code
+        self.buttons.clear()
+        self.refresh_menu()
+        self.invalidate()
+        try:
+            save_language(self.language_path, code)
+        except OSError as error:
+            print(f"Digibobos: {self.language_path}: {error}", file=sys.stderr)
 
     def pause(self):
         self.paused = self.core.pause(self.state)
-        self.pause_item.set_label("Voltar a passear" if self.paused else "Pausar")
+        self.refresh_menu()
         self.invalidate()
 
     def hide(self):
         self.hidden = self.core.hide(self.state)
-        self.hide_item.set_label("Mostrar todos" if self.hidden else "Esconder todos")
+        self.refresh_menu()
         if self.hidden:
             self.window.hide()
         else:
@@ -249,7 +344,8 @@ class Desktop:
             occupied = (Rect * 6)(*(pose[2] for pose in poses.values()))
             count = len(poses)
             for bubble in self.snapshot.bubbles[:self.snapshot.count]:
-                body = bubble.text.decode().replace("{usuario}", self.name)
+                name = self.name or MENU_TEXT[self.language]["friend"]
+                body = bubble.text.decode().replace("{usuario}", name)
                 text = self.layout(body, width-26)
                 _, height = text.get_pixel_size()
                 caption = Rect()
@@ -381,10 +477,23 @@ def smoke(app):
                     if app.core.activity(app.state) == 0:
                         break
                 assert speakers == set(members) and app.core.activity(app.state) == 0
+            assert app.language == "pt" and not app.language_path.exists()
+            for language in ("en", "es", "pt"):
+                app.language_rows[language].activate()
+                assert app.language == language
+                assert load_language(app.language_path) == language
+                assert app.language_item.get_label() == MENU_TEXT[language]["language"]
+                assert app.quit_item.get_label() == MENU_TEXT[language]["quit"]
+                app.pause_item.activate()
+                assert app.pause_item.get_label() == MENU_TEXT[language]["resume"]
+                app.pause_item.activate()
+                assert app.pause_item.get_label() == MENU_TEXT[language]["pause"]
+                assert [key for key, row in app.language_rows.items() if row.get_active()] == [language]
+            print("COSMIC language: PT default and PT/EN/ES tray selection and persistence OK", flush=True)
             print("Smoke Wayland OK: cliques, três balões, resposta independente, três duplas e trio",flush=True)
         except BaseException:
             traceback.print_exc()
-            os._exit(3)
+            app.smoke_status = 3
         Gtk.main_quit()
         return False
 
@@ -403,15 +512,23 @@ def main():
             fcntl.flock(fd,fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 0
-        app = Desktop(testing)
+
+        def run(config_path=None):
+            app = Desktop(testing, config_path)
+            if testing:
+                app.smoke_status = 0
+                smoke(app)
+            GLibUnix.signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda: Gtk.main_quit() or False)
+            Gtk.main()
+            app.core.free(app.state)
+            return app.smoke_status if testing else 0
+
         if testing:
-            smoke(app)
-        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda: Gtk.main_quit() or False)
-        Gtk.main()
-        app.core.free(app.state)
+            with tempfile.TemporaryDirectory(prefix="digibobos-language-") as directory:
+                return run(Path(directory) / "cosmic-language")
+        return run()
     finally:
         os.close(fd)
-    return 0
 
 
 if __name__ == "__main__":

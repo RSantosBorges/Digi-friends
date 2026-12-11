@@ -4,7 +4,12 @@ import struct
 import cairo
 
 base = Path(__file__).resolve().parent
-data = json.loads((base/'cenas.json').read_text(encoding='utf-8'))
+catalogs = {
+    lang: json.loads((base / filename).read_text(encoding="utf-8"))
+    for lang, filename in (
+        ("pt", "cenas.json"), ("en", "cenas.en.json"), ("es", "cenas.es.json")
+    )
+}
 p = base/'sprites'
 def literal(s):
     # Zig/Clang compiles UTF-8 source into UTF-16 wchar_t literals for Windows.
@@ -36,27 +41,42 @@ with (base/'assets.h').open('w', encoding='utf-8', newline='\n') as f:
             frames.append('{'+f'{width},{height},{name}'+'}')
         files.append('{'+','.join(frames)+'}')
     put('static const Sprite all_frames[3][20]={'+','.join(files)+'};')
-    put('typedef struct { const wchar_t *text,*a,*b,*ra,*rb; } Phrase;')
-    for i,pool in enumerate(data['solo']):
-        put(f'static const Phrase texts_{i}[]={{')
-        for row in pool:
-            put('{'+','.join([literal(v) for v in row]+['0']*(5-len(row)))+'},')
-        put('};')
-    put('static const Phrase *const phrases[]={texts_0,texts_1,texts_2};')
-    put('static const int phrase_count[]={sizeof(texts_0)/sizeof(*texts_0),sizeof(texts_1)/sizeof(*texts_1),sizeof(texts_2)/sizeof(*texts_2)};')
-    put('typedef struct { int count,mask; int who[3]; const wchar_t *lines[3]; int action; } Scene;')
-    groups=[]
-    for key in ('0-1','0-2','1-2','0-1-2'):
-        mask = sum(1 << int(i) for i in key.split('-'))
-        name = f'scenes_{mask}'
-        put(f'static const Scene {name}[]={{')
-        for scene in data[key]:
-            turns=scene['turns']
-            assert set(int(i) for i in key.split('-')) == {i for i,_ in turns}
-            row='{'+f'{len(turns)},{mask},'
-            row+='{'+','.join(str(i) for i,_ in turns)+'},{'+','.join(literal(t) for _,t in turns)+'},'
-            row+=str({'sit':2,'rest':2,'hop':0,'bump':1,'roar':3}[scene['action']])+'},'
-            put(row)
-        put('};')
-        groups.append(f'[{mask}]={{{name},sizeof({name})/sizeof(*{name})}}')
-    put('static const struct {const Scene *scenes; int count;} groups[8]={'+','.join(groups)+'};')
+    put("typedef struct { const wchar_t *text, *a, *b, *ra, *rb; } Phrase;")
+    put("typedef struct { int count, mask; int who[3]; const wchar_t *lines[3]; int action; } Scene;")
+    put("typedef struct { const Scene *scenes; int count; } SceneGroup;")
+    put("typedef struct { const Phrase *phrases[3]; int phrase_count[3]; SceneGroup groups[8]; } Catalog;")
+    languages = []
+    for lang, data in catalogs.items():
+        assert len(data["solo"]) == 3
+        solos = []
+        for actor, pool in enumerate(data["solo"]):
+            assert pool
+            name = f"texts_{lang}_{actor}"
+            put(f"static const Phrase {name}[] = {{")
+            for row in pool:
+                assert len(row) in (1, 5)
+                fields = [literal(value) for value in row] + ["0"] * (5 - len(row))
+                put("{" + ",".join(fields) + "},")
+            put("};")
+            solos.append(name)
+        groups = []
+        for key in ("0-1", "0-2", "1-2", "0-1-2"):
+            participants = {int(i) for i in key.split("-")}
+            mask = sum(1 << i for i in participants)
+            name = f"scenes_{lang}_{mask}"
+            pool = data[key]
+            assert pool
+            put(f"static const Scene {name}[] = {{")
+            for scene in pool:
+                turns = scene["turns"]
+                assert 2 <= len(turns) <= 3 and {i for i, _ in turns} == participants
+                speakers = ",".join(str(i) for i, _ in turns)
+                lines = ",".join(literal(text) for _, text in turns)
+                action = {"sit": 2, "rest": 2, "hop": 0, "bump": 1, "roar": 3}[scene["action"]]
+                put(f"{{{len(turns)},{mask},{{{speakers}}},{{{lines}}},{action}}},")
+            put("};")
+            groups.append(f"[{mask}]={{{name},sizeof({name})/sizeof(*{name})}}")
+        counts = [f"sizeof({name})/sizeof(*{name})" for name in solos]
+        sections = [",".join(solos), ",".join(counts), ",".join(groups)]
+        languages.append("{" + ",".join("{" + section + "}" for section in sections) + "}")
+    put("static const Catalog catalogs[] = {" + ",".join(languages) + "};")

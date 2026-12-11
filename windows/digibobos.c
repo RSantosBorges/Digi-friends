@@ -20,9 +20,56 @@ static NOTIFYICONDATAW tray;
 static UINT taskbarCreated;
 static HFONT uiFont;
 static int preview,menuOpen,registered,trayShown;
-static wchar_t username[128]=L"amigo";
+static wchar_t username[128];
 static HANDLE lock;
-static const wchar_t *names[]={L"Lopmon",L"Veemon",L"Growlmon"};
+static const wchar_t *const names[]={L"Lopmon",L"Veemon",L"Growlmon"};
+
+typedef enum { PORTUGUESE, ENGLISH, SPANISH, LANGUAGE_COUNT } Language;
+enum { COMMAND_LANGUAGE=120 };
+typedef struct {
+ const wchar_t *trio,*lopmonVeemon,*lopmonGrowlmon,*veemonGrowlmon;
+ const wchar_t *pause,*resume,*showAll,*hideAll,*showPet,*hidePet;
+ const wchar_t *language,*exit,*friendName,*saveFailed;
+} MenuText;
+
+static const MenuText menus[LANGUAGE_COUNT]={
+ {L"Juntar o trio",L"Juntar Lopmon e Veemon",L"Juntar Lopmon e Growlmon",L"Juntar Veemon e Growlmon",
+  L"Pausar",L"Retomar",L"Mostrar a turma",L"Guardar a turma",L"Mostrar ",L"Guardar ",
+  L"Idioma",L"Sair",L"amigo",L"Não foi possível salvar o idioma."},
+ {L"Get the trio together",L"Invite Lopmon and Veemon",L"Invite Lopmon and Growlmon",L"Invite Veemon and Growlmon",
+  L"Pause",L"Resume",L"Show everyone",L"Hide everyone",L"Show ",L"Hide ",
+  L"Language",L"Quit",L"friend",L"The language preference could not be saved."},
+ {L"Reunir al trío",L"Invitar a Lopmon y Veemon",L"Invitar a Lopmon y Growlmon",L"Invitar a Veemon y Growlmon",
+  L"Pausar",L"Reanudar",L"Mostrar a todos",L"Ocultar a todos",L"Mostrar a ",L"Ocultar a ",
+  L"Idioma",L"Salir",L"amigo",L"No se pudo guardar el idioma."}
+};
+static const wchar_t *const languageName[LANGUAGE_COUNT]={L"Português",L"English",L"Español"};
+static const wchar_t languageCode[LANGUAGE_COUNT][3]={L"pt",L"en",L"es"};
+static const wchar_t settingsPath[]=L"Software\\DigiFriends";
+static const wchar_t languageValue[]=L"Language";
+static Language language=PORTUGUESE;
+_Static_assert(sizeof catalogs/sizeof *catalogs == LANGUAGE_COUNT,"catalog count");
+
+static Language load_language(const wchar_t *path){
+ wchar_t value[3]={0};
+ DWORD size=sizeof value;
+ if(RegGetValueW(HKEY_CURRENT_USER,path,languageValue,RRF_RT_REG_SZ,0,value,&size)!=ERROR_SUCCESS)
+   return PORTUGUESE;
+ for(int i=0;i<LANGUAGE_COUNT;i++)
+   if(!wcscmp(value,languageCode[i]))return (Language)i;
+ return PORTUGUESE;
+}
+static int save_language(const wchar_t *path,DWORD options,Language selected){
+ HKEY key;
+ if(RegCreateKeyExW(HKEY_CURRENT_USER,path,0,0,options,KEY_SET_VALUE,0,&key,0)!=ERROR_SUCCESS)
+   return 0;
+ LONG result=RegSetValueExW(key,languageValue,0,REG_SZ,(const BYTE *)languageCode[selected],sizeof languageCode[0]);
+ RegCloseKey(key);
+ return result==ERROR_SUCCESS;
+}
+static const wchar_t *speaker_name(void){
+ return username[0]?username:menus[language].friendName;
+}
 
 static int min(int a,int b){return a<b?a:b;}
 static int max(int a,int b){return a>b?a:b;}
@@ -30,10 +77,11 @@ static int limit(int v,int a,int b){return max(a,min(v,max(a,b)));}
 static int future(DWORD when){ return digi_win_future(&engine,when); }
 static int seen(Pet *pet){ return !engine.hidden && !pet->hidden; }
 static void speech(Pet *pet,const wchar_t *line,const Phrase *offer,int duration){
- digi_win_speech(&engine,pet,line,offer,(DWORD)duration,username);
+ digi_win_speech(&engine,pet,line,offer,(DWORD)duration,speaker_name());
 }
 static void solo(Pet *pet,int jump){
- digi_win_solo(&engine,pet,jump,phrases[pet->id],phrase_count[pet->id],username);
+ const Catalog *catalog=&catalogs[language];
+ digi_win_solo(&engine,pet,jump,catalog->phrases[pet->id],catalog->phrase_count[pet->id],speaker_name());
 }
 static void stop_scene(void){ digi_win_stop(&engine,pets); }
 static void refresh_area(void){
@@ -160,10 +208,11 @@ static int render_captions(void){
 static int eligible(Pet *p){return seen(p)&&!p->pressed&&!p->dragging;}
 static int begin(int mask){
  if(mask<1||mask>7||!desktop_visible())return 0;
- return digi_win_begin(&engine,pets,area,mask,groups[mask].scenes,groups[mask].count);
+ const SceneGroup *group=&catalogs[language].groups[mask];
+ return digi_win_begin(&engine,pets,area,mask,group->scenes,group->count);
 }
 static int next_pair(void){ return digi_win_pair(&engine,pets); }
-static void scene_tick(void){ digi_win_scene_tick(&engine,pets,username); }
+static void scene_tick(void){ digi_win_scene_tick(&engine,pets,speaker_name()); }
 static void drag_tick(Pet *p){
  if(!p->pressed)return;
  POINT q;GetCursorPos(&q);
@@ -215,29 +264,66 @@ static void advance(void){
  }
  if(active)render_captions();
 }
-static void popup(void){
- POINT q;GetCursorPos(&q);
- HMENU m=CreatePopupMenu(); if(!m)return;
- AppendMenuW(m,MF_STRING,100,L"Juntar o trio");
- AppendMenuW(m,MF_STRING,101,L"Juntar Lopmon e Veemon");
- AppendMenuW(m,MF_STRING,104,L"Juntar Lopmon e Growlmon");
- AppendMenuW(m,MF_STRING,105,L"Juntar Veemon e Growlmon");
- AppendMenuW(m,MF_SEPARATOR,0,0);
- AppendMenuW(m,MF_STRING,102,engine.paused?L"Retomar":L"Pausar");
- AppendMenuW(m,MF_STRING,103,engine.hidden?L"Mostrar a turma":L"Guardar a turma");
+static void apply_language(Language selected){
+ if(selected==language)return;
+ stop_scene();
  for(int i=0;i<3;i++){
-   wchar_t title[80];lstrcpyW(title,pets[i].hidden?L"Mostrar ":L"Guardar ");lstrcatW(title,names[i]);
-   AppendMenuW(m,MF_STRING,110+i,title);
+   Pet *pet=&pets[i];
+   pet->line=0;
+   pet->offer=0;
+   pet->buttonY=0;
+   pet->last=-1;
+   if(IsWindowVisible(pet->caption))ShowWindow(pet->caption,SW_HIDE);
  }
- AppendMenuW(m,MF_SEPARATOR,0,0);AppendMenuW(m,MF_STRING,199,L"Sair");
- if(engine.paused||engine.hidden||pets[0].hidden||pets[1].hidden)EnableMenuItem(m,101,MF_BYCOMMAND|MF_GRAYED);
- if(engine.paused||engine.hidden||pets[0].hidden||pets[2].hidden)EnableMenuItem(m,104,MF_BYCOMMAND|MF_GRAYED);
- if(engine.paused||engine.hidden||pets[1].hidden||pets[2].hidden)EnableMenuItem(m,105,MF_BYCOMMAND|MF_GRAYED);
- if(engine.paused||engine.hidden||pets[0].hidden||pets[1].hidden||pets[2].hidden)EnableMenuItem(m,100,MF_BYCOMMAND|MF_GRAYED);
- SetForegroundWindow(control);menuOpen=1;
- int cmd=TrackPopupMenu(m,TPM_RETURNCMD|TPM_NONOTIFY|TPM_RIGHTBUTTON,q.x,q.y,0,control,0);
- menuOpen=0;PostMessageW(control,WM_NULL,0,0);DestroyMenu(m);
- engine.tick=GetTickCount();
+ for(int i=0;i<8;i++)engine.last_scene[i]=-1;
+ language=selected;
+}
+static HMENU build_menu(void){
+ const MenuText *text=&menus[language];
+ HMENU menu=CreatePopupMenu();
+ if(!menu)return 0;
+ HMENU languages=CreatePopupMenu();
+ if(!languages){
+   DestroyMenu(menu);
+   return 0;
+ }
+ AppendMenuW(menu,MF_STRING,100,text->trio);
+ AppendMenuW(menu,MF_STRING,101,text->lopmonVeemon);
+ AppendMenuW(menu,MF_STRING,104,text->lopmonGrowlmon);
+ AppendMenuW(menu,MF_STRING,105,text->veemonGrowlmon);
+ AppendMenuW(menu,MF_SEPARATOR,0,0);
+ AppendMenuW(menu,MF_STRING,102,engine.paused?text->resume:text->pause);
+ AppendMenuW(menu,MF_STRING,103,engine.hidden?text->showAll:text->hideAll);
+ for(int i=0;i<3;i++){
+   wchar_t title[80];
+   lstrcpyW(title,pets[i].hidden?text->showPet:text->hidePet);
+   lstrcatW(title,names[i]);
+   AppendMenuW(menu,MF_STRING,110+i,title);
+ }
+ for(int i=0;i<LANGUAGE_COUNT;i++)AppendMenuW(languages,MF_STRING,COMMAND_LANGUAGE+i,languageName[i]);
+ CheckMenuRadioItem(languages,COMMAND_LANGUAGE,COMMAND_LANGUAGE+LANGUAGE_COUNT-1,
+                    COMMAND_LANGUAGE+language,MF_BYCOMMAND);
+ if(!AppendMenuW(menu,MF_POPUP,(UINT_PTR)languages,text->language)){
+   DestroyMenu(languages);
+   DestroyMenu(menu);
+   return 0;
+ }
+ AppendMenuW(menu,MF_SEPARATOR,0,0);
+ AppendMenuW(menu,MF_STRING,199,text->exit);
+ if(engine.paused||engine.hidden||pets[0].hidden||pets[1].hidden)EnableMenuItem(menu,101,MF_BYCOMMAND|MF_GRAYED);
+ if(engine.paused||engine.hidden||pets[0].hidden||pets[2].hidden)EnableMenuItem(menu,104,MF_BYCOMMAND|MF_GRAYED);
+ if(engine.paused||engine.hidden||pets[1].hidden||pets[2].hidden)EnableMenuItem(menu,105,MF_BYCOMMAND|MF_GRAYED);
+ if(engine.paused||engine.hidden||pets[0].hidden||pets[1].hidden||pets[2].hidden)EnableMenuItem(menu,100,MF_BYCOMMAND|MF_GRAYED);
+ return menu;
+}
+static int run_menu_command(int cmd,const wchar_t *path,DWORD options){
+ if(cmd>=COMMAND_LANGUAGE&&cmd<COMMAND_LANGUAGE+LANGUAGE_COUNT){
+   Language selected=(Language)(cmd-COMMAND_LANGUAGE);
+   if(selected==language)return 1;
+   if(!save_language(path,options,selected))return 0;
+   apply_language(selected);
+   return 1;
+ }
  if(cmd==100||cmd==101||cmd==104||cmd==105){
    stop_scene();
    menuOpen=1;
@@ -257,6 +343,22 @@ static void popup(void){
    p->hidden=!p->hidden;p->line=0;p->offer=0;
  }
  else if(cmd==199)DestroyWindow(control);
+ return 1;
+}
+static void popup(void){
+ POINT point;
+ GetCursorPos(&point);
+ HMENU menu=build_menu();
+ if(!menu)return;
+ SetForegroundWindow(control);
+ menuOpen=1;
+ int command=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_NONOTIFY|TPM_RIGHTBUTTON,point.x,point.y,0,control,0);
+ menuOpen=0;
+ PostMessageW(control,WM_NULL,0,0);
+ DestroyMenu(menu);
+ engine.tick=GetTickCount();
+ if(!run_menu_command(command,settingsPath,REG_OPTION_NON_VOLATILE))
+   MessageBoxW(control,menus[language].saveFailed,L"DigiFriends",MB_OK|MB_ICONWARNING);
 }
 static void add_tray(void){
  if(trayShown)Shell_NotifyIconW(NIM_DELETE,&tray);
@@ -309,9 +411,86 @@ static LRESULT CALLBACK handler(HWND w,UINT msg,WPARAM wp,LPARAM lp){
  }
  return DefWindowProcW(w,msg,wp,lp);
 }
+static int test_menu(Language selected){
+ HMENU menu=build_menu();
+ if(!menu)return 0;
+ HMENU submenu=0;
+ wchar_t label[80];
+ const MenuText *text=&menus[selected];
+ int valid=GetMenuStringW(menu,102,label,80,MF_BYCOMMAND)>0&&wcscmp(label,text->pause)==0;
+ for(int i=0;i<GetMenuItemCount(menu);i++){
+   submenu=GetSubMenu(menu,i);
+   if(submenu){
+     valid=valid&&GetMenuStringW(menu,i,label,80,MF_BYPOSITION)>0&&wcscmp(label,text->language)==0;
+     break;
+   }
+ }
+ for(int i=0;valid&&submenu&&i<LANGUAGE_COUNT;i++){
+   UINT command=COMMAND_LANGUAGE+i;
+   UINT state=GetMenuState(submenu,command,MF_BYCOMMAND);
+   valid=state!=(UINT)-1&&!!(state&MF_CHECKED)==(i==(int)selected)
+     &&GetMenuStringW(submenu,command,label,80,MF_BYCOMMAND)>0&&wcscmp(label,languageName[i])==0;
+ }
+ DestroyMenu(menu);
+ return valid&&submenu!=0;
+}
+static int test_language_settings(int keep,int reopen){
+ // The normal preference is never read or written by this test.
+ wchar_t path[90];
+ DWORD options=REG_OPTION_NON_VOLATILE;
+ if(keep||reopen)lstrcpyW(path,L"Software\\DigiFriends-SelfTest");
+ else{
+   swprintf(path,sizeof path/sizeof *path,L"Software\\DigiFriends-SelfTest-%lu",GetCurrentProcessId());
+   options=REG_OPTION_VOLATILE;
+ }
+ if(!reopen)RegDeleteKeyW(HKEY_CURRENT_USER,path);
+ int result=0;
+ if(load_language(path)!=(reopen?SPANISH:PORTUGUESE))result=54;
+ // Try each locale, including return to Portuguese, through the menu dispatcher.
+ const Language sequence[]={ENGLISH,PORTUGUESE,SPANISH};
+ for(size_t i=0;!result&&i<sizeof sequence/sizeof *sequence;i++){
+   Language selected=sequence[i];
+   if(!begin(7)){result=55;break;}
+   speech(&pets[0],L"Existing caption",0,10000);
+   if(!run_menu_command(COMMAND_LANGUAGE+selected,path,options)||load_language(path)!=selected){
+     result=56;
+     break;
+   }
+   if(language!=selected||engine.state||engine.scene||!test_menu(selected)){
+     result=57;
+     break;
+   }
+   for(int pet=0;pet<3;pet++){
+     Pet *actor=&pets[pet];
+     if(actor->line||actor->offer||actor->last!=-1){result=58;break;}
+     solo(actor,0);
+     const Phrase *expected=&catalogs[selected].phrases[pet][actor->last];
+     if(actor->offer!=(expected->a?expected:0)||!actor->line){result=59;break;}
+     wchar_t actual[384];
+     lstrcpyW(actual,actor->line);
+     speech(actor,expected->text,0,4600);
+     if(wcscmp(actual,actor->line)){result=60;break;}
+   }
+   if(result)break;
+   for(int group=3;group<=7;group++){
+     const SceneGroup *pool=&catalogs[selected].groups[group];
+     if(!pool->count)continue;
+     if(!begin(group)||engine.scene!=&pool->scenes[engine.last_scene[group]]){result=61;break;}
+     engine.state=2;
+     engine.next_beat=engine.tick;
+     scene_tick();
+     if(!pets[engine.scene->who[0]].line){result=62;break;}
+     stop_scene();
+   }
+ }
+ if(!keep||result)RegDeleteKeyW(HKEY_CURRENT_USER,path);
+ return result;
+}
 int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
  (void)old;(void)show;
  const int test=strstr(args,"--self-test")!=0;
+ const int keepLanguageTest=!strcmp(args,"--self-test-language-save");
+ const int reopenLanguageTest=!strcmp(args,"--self-test-language-reopen");
  preview=test;
  lock=CreateMutexW(0,FALSE,test?L"Local\\DigibobosTest":L"Local\\DigibobosDesktop");
  if(!lock||GetLastError()==ERROR_ALREADY_EXISTS){if(lock)CloseHandle(lock);return test?20:0;}
@@ -320,7 +499,8 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
  DWORD initial=GetTickCount();
  digi_win_init(&engine,initial^GetCurrentProcessId(),initial);
  DWORD nameSize=(DWORD)(sizeof username/sizeof *username);
- if(!GetUserNameW(username,&nameSize)||!username[0])lstrcpyW(username,L"amigo");
+ if(!GetUserNameW(username,&nameSize))username[0]=0;
+ if(!test)language=load_language(settingsPath);
  for(int i=0;i<3;i++)pets[i].last=-1;
  WNDCLASSW c={0};c.lpfnWndProc=handler;c.hInstance=h;c.hCursor=LoadCursorW(0,IDC_ARROW);c.lpszClassName=L"DigibobosPet";
  if(!RegisterClassW(&c))return 21;
@@ -368,7 +548,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
      if(!foreground||!transparent)return 33;
    }
    DWORD sim=engine.tick;
-   for(int mask=3;mask<=7;mask++)if(groups[mask].count){
+   for(int mask=3;mask<=7;mask++)if(catalogs[language].groups[mask].count){
      engine.tick=sim+=45000;
      if(!begin(mask)||engine.scene->mask!=mask)return 25;
      int reached=0,talkers=0;
@@ -423,9 +603,10 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
    for(int i=0;i<3;i++)pairSet|=1<<next_pair();
    if(pairSet!=((1<<3)|(1<<5)|(1<<6)))return 34;
    speech(&pets[0],L"Oi, {usuario}!",0,4000);
-   if(!wcsstr(pets[0].line,username)||wcsstr(pets[0].line,L"{usuario}"))return 35;
+   if(!wcsstr(pets[0].line,speaker_name())||wcsstr(pets[0].line,L"{usuario}"))return 35;
    pets[0].line=0;
    if(!result) {Pet *p=&pets[1];solo(p,1);render(p);if(!p->line||!p->startHop)result=27;}
+   if(!result)result=test_language_settings(keepLanguageTest,reopenLanguageTest);
    DestroyWindow(control);
  }else{
    if(!SetTimer(control,TIMER,36,0))return 28;

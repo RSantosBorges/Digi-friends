@@ -1,4 +1,4 @@
-use crate::content::{catalog, Action, Row, Scene, MASKS};
+use crate::content::{localized_catalog, Action, Row, Scene, MASKS};
 use crate::{Bag, Random};
 use std::ffi::c_char;
 use std::ptr;
@@ -128,6 +128,7 @@ struct Drag {
 }
 
 struct Layer {
+    language: i32,
     pets: [Pet; 3],
     random: Random,
     pair_bag: Bag,
@@ -151,8 +152,9 @@ struct Layer {
 
 impl Layer {
     fn new(seed: u64) -> Self {
-        catalog();
+        localized_catalog(0);
         Self {
+            language: 0,
             pets: Default::default(),
             random: Random::new(seed),
             pair_bag: Bag::default(),
@@ -260,7 +262,7 @@ impl Layer {
             }
         }
         let group_members = &mut members[..count];
-        let pool = &catalog().scenes[group];
+        let pool = &localized_catalog(self.language).scenes[group];
         let pick = forced_index
             .unwrap_or_else(|| self.scene_bags[group].pool(pool.len(), &mut self.random));
         let options = (0..8)
@@ -350,7 +352,7 @@ impl Layer {
             self.end_scene();
         }
         self.pets[who].stop(self.time + self.random.between(1., 3.));
-        let pool = &catalog().solo[who];
+        let pool = &localized_catalog(self.language).solo[who];
         let index = self.line_bags[who].pool(pool.len(), &mut self.random);
         if jump {
             self.pets[who].jump(self.time);
@@ -730,6 +732,24 @@ extern "C" fn digi_layer_hide(layer: &mut Layer) -> bool {
 }
 
 #[no_mangle]
+extern "C" fn digi_layer_language(layer: &mut Layer, language: i32) -> bool {
+    if !(0..=2).contains(&language) {
+        return false;
+    }
+    if language != layer.language {
+        localized_catalog(language);
+        if layer.encounter.is_some() {
+            layer.end_scene();
+        }
+        layer.solo.fill(None);
+        layer.scene_bags = Default::default();
+        layer.line_bags = Default::default();
+        layer.language = language;
+    }
+    true
+}
+
+#[no_mangle]
 extern "C" fn digi_layer_pet(layer: &mut Layer, who: usize, visible: bool) {
     if who < 3 {
         layer.set_pet(who, visible);
@@ -882,31 +902,67 @@ unsafe extern "C" fn digi_layer_card(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::content::catalog;
 
     #[test]
     fn all_encounters_walk_speak_and_complete() {
-        let mut layer = Layer::new(13);
-        layer.resize(1280, 720);
-        for (group, pool) in catalog().scenes.iter().enumerate() {
-            for index in 0..pool.len() {
-                layer.clear();
-                assert!(layer.start_scene(group, Some(index)));
-                let mut speakers = 0;
-                for frame in 0..3500 {
-                    let now = layer.last_frame.unwrap_or(0.) + 0.04;
-                    assert!(layer.tick(now));
-                    if let Some(line) = layer.dialogue {
-                        speakers |= 1 << line.who;
+        for language in 0..=2 {
+            let mut layer = Layer::new(13);
+            layer.resize(1280, 720);
+            assert!(digi_layer_language(&mut layer, language));
+            for (group, pool) in localized_catalog(language).scenes.iter().enumerate() {
+                for index in 0..pool.len() {
+                    layer.clear();
+                    assert!(layer.start_scene(group, Some(index)));
+                    let mut speakers = 0;
+                    for frame in 0..3500 {
+                        let now = layer.last_frame.unwrap_or(0.) + 0.04;
+                        assert!(layer.tick(now));
+                        if let Some(line) = layer.dialogue {
+                            speakers |= 1 << line.who;
+                        }
+                        if layer.encounter.is_none() {
+                            assert!(frame > 0);
+                            break;
+                        }
                     }
-                    if layer.encounter.is_none() {
-                        assert!(frame > 0);
-                        break;
-                    }
+                    assert_eq!(speakers, MASKS[group]);
+                    assert!(layer.encounter.is_none());
                 }
-                assert_eq!(speakers, MASKS[group]);
-                assert!(layer.encounter.is_none());
             }
         }
+    }
+
+    #[test]
+    fn changing_language_ends_old_dialogue_without_resetting_pets() {
+        let mut layer = Layer::new(62);
+        layer.resize(1280, 720);
+        assert!(layer.start_scene(0, Some(0)));
+        layer.select_solo(2, false);
+        let old_serial = layer.solo[2].unwrap().serial;
+        let position = layer.pets[2].point;
+        layer.pets[1].visible = false;
+        assert!(!digi_layer_language(&mut layer, 99));
+        assert!(layer.encounter.is_some());
+
+        assert!(digi_layer_language(&mut layer, 1));
+        assert!(layer.encounter.is_none() && layer.solo.iter().all(Option::is_none));
+        assert_eq!(layer.pets[2].point.x, position.x);
+        assert_eq!(layer.pets[2].point.y, position.y);
+        assert!(!layer.pets[1].visible);
+        assert!(!digi_layer_answer(&mut layer, 2, old_serial, 0));
+        layer.select_solo(2, false);
+        let english = layer.solo[2].unwrap().row;
+        assert!(localized_catalog(1).solo[2]
+            .iter()
+            .any(|row| ptr::eq(row, english)));
+
+        assert!(digi_layer_language(&mut layer, 2));
+        assert!(layer.start_scene(1, Some(0)));
+        assert!(ptr::eq(
+            layer.encounter.as_ref().unwrap().scene,
+            &localized_catalog(2).scenes[1][0],
+        ));
     }
 
     #[test]

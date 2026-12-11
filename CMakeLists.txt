@@ -16,7 +16,8 @@ file(GLOB_RECURSE rust_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/linux/*.rs"
     "${CMAKE_CURRENT_SOURCE_DIR}/windows/*.rs")
 set(core_inputs "${manifest}" "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
-    "${content}/legado.json" "${content}/novas.json" ${rust_sources})
+    "${content}/legado.json" "${content}/novas.json"
+    "${content}/en.json" "${content}/es.json" ${rust_sources})
 
 include(CTest)
 if(BUILD_TESTING)

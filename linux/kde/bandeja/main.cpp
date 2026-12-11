@@ -1,3 +1,4 @@
+#include <QActionGroup>
 #include <QApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -8,6 +9,7 @@
 #include <QIcon>
 #include <QLockFile>
 #include <QMenu>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -28,6 +30,54 @@ const auto ensure = QStringLiteral(
 const auto hideAll = QStringLiteral(
     "const name='io.prismstation.digibobos'; "
     "desktops().forEach(d=>d.widgets(name).forEach(w=>w.remove())); print('ok');");
+// Applets are removed by Quit. Keep the user's choice outside any one widget.
+const auto localeKey = QStringLiteral("language");
+constexpr const char *languageIds[] = {"pt", "en", "es"};
+constexpr const char *languageNames[] = {"Português", "English", "Español"};
+
+struct Labels {
+    const char *language;
+    const char *showGroup;
+    const char *hideGroup;
+    const char *resume;
+    const char *pause;
+    const char *showPet;
+    const char *hidePet;
+    const char *trio;
+    const char *duos;
+    const char *lopmonVeemon;
+    const char *lopmonGrowlmon;
+    const char *veemonGrowlmon;
+    const char *quit;
+};
+
+const Labels labels[] = {
+    {"Idioma", "Mostrar a turma", "Guardar a turma", "Retomar", "Pausar",
+     "Mostrar %1", "Guardar %1", "Juntar o trio", "Juntar uma dupla",
+     "Lopmon e Veemon", "Lopmon e Growlmon", "Veemon e Growlmon", "Sair"},
+    {"Language", "Show the group", "Hide the group", "Resume", "Pause",
+     "Show %1", "Hide %1", "Gather the trio", "Invite a pair",
+     "Lopmon and Veemon", "Lopmon and Growlmon", "Veemon and Growlmon", "Quit"},
+    {"Idioma", "Mostrar al grupo", "Ocultar al grupo", "Reanudar", "Pausar",
+     "Mostrar a %1", "Ocultar a %1", "Reunir al trío", "Invitar a una pareja",
+     "Lopmon y Veemon", "Lopmon y Growlmon", "Veemon y Growlmon", "Salir"},
+};
+
+int languageIndex(const QString &value) {
+    for (int index = 0; index < 3; ++index) {
+        if (value == QLatin1String(languageIds[index])) return index;
+    }
+    return 0;
+}
+
+const auto updateLocale = QStringLiteral(
+    "desktops().forEach(d=>d.widgets(name).forEach(p=>{"
+    "p.currentConfigGroup=['General'];p.writeConfig('language','%1');p.reloadConfig();}));");
+
+bool enabledFlag(const QJsonValue &value) {
+    return value.isBool() ? value.toBool() : value.toString() == QStringLiteral("true");
+}
+
 QString evaluate(const QString &js) {
     auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"),
        QStringLiteral("/PlasmaShell"), QStringLiteral("org.kde.PlasmaShell"),
@@ -90,33 +140,84 @@ int main(int argc,char **argv) {
     const auto iconPath=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/digibobos/icone.png";
     QSystemTrayIcon tray(QFileInfo(iconPath).isFile()?QIcon(iconPath):QIcon::fromTheme("face-smile"));
     tray.setToolTip("Digibobos");
+    // Scope the setting to this KDE edition and its XDG user profile.
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                       QStringLiteral("DigiFriends"), QStringLiteral("KDE"));
+    int language = languageIndex(settings.value(localeKey).toString());
     QMenu menu;
-    QAction* visibility=menu.addAction("Guardar a turma");
-    QAction* paused=menu.addAction("Pausar");
-    QAction* veemon=menu.addAction("Guardar Veemon");
-    QAction* growlmon=menu.addAction("Guardar Growlmon");
-    QAction* trio=menu.addAction("Juntar o trio");
-    QMenu* duos=menu.addMenu("Juntar uma dupla");
-    QAction* lopmonVeemon=duos->addAction("Lopmon e Veemon");
-    QAction* lopmonGrowlmon=duos->addAction("Lopmon e Growlmon");
-    QAction* veemonGrowlmon=duos->addAction("Veemon e Growlmon");
+    QAction *visibility = menu.addAction(QString());
+    QAction *paused = menu.addAction(QString());
+    QAction *veemon = menu.addAction(QString());
+    QAction *growlmon = menu.addAction(QString());
+    QAction *trio = menu.addAction(QString());
+    QMenu *duos = menu.addMenu(QString());
+    QAction *lopmonVeemon = duos->addAction(QString());
+    QAction *lopmonGrowlmon = duos->addAction(QString());
+    QAction *veemonGrowlmon = duos->addAction(QString());
     menu.addSeparator();
-    QAction* quit=menu.addAction("Sair");
-    QObject::connect(&menu,&QMenu::aboutToShow,[&](){
-        const auto f=run(ensure+"print(JSON.stringify([w.readConfig('tuckedAway','false'),"
-            "w.readConfig('paused','false'),w.readConfig('veemonHidden','false'),"
-            "w.readConfig('growlmonHidden','false')]));").split(',');
-        visibility->setText(f.value(0).contains("true")?"Mostrar a turma":"Guardar a turma");
-        paused->setText(f.value(1).contains("true")?"Retomar":"Pausar");
-        veemon->setText(f.value(2).contains("true")?"Mostrar Veemon":"Guardar Veemon");
-        growlmon->setText(f.value(3).contains("true")?"Mostrar Growlmon":"Guardar Growlmon");
-        const bool canMeet=f.size()==4 && !f.value(0).contains("true") && !f.value(1).contains("true");
-        const bool hasVeemon=canMeet && !f.value(2).contains("true");
-        const bool hasGrowlmon=canMeet && !f.value(3).contains("true");
+    QMenu *languages = menu.addMenu(QString());
+    QActionGroup languageGroup(languages);
+    languageGroup.setExclusive(true);
+    for (int index = 0; index < 3; ++index) {
+        auto *action = languages->addAction(QString::fromUtf8(languageNames[index]));
+        action->setCheckable(true);
+        action->setData(index);
+        languageGroup.addAction(action);
+    }
+    QAction *quit = menu.addAction(QString());
+    QJsonArray flags;
+    auto updateMenu = [&]() {
+        const auto &strings = labels[language];
+        const bool tucked = flags.size() > 0 && enabledFlag(flags.at(0));
+        const bool stopped = flags.size() > 1 && enabledFlag(flags.at(1));
+        const bool veemonHidden = flags.size() > 2 && enabledFlag(flags.at(2));
+        const bool growlmonHidden = flags.size() > 3 && enabledFlag(flags.at(3));
+        visibility->setText(QString::fromUtf8(tucked ? strings.showGroup : strings.hideGroup));
+        paused->setText(QString::fromUtf8(stopped ? strings.resume : strings.pause));
+        veemon->setText(QString::fromUtf8(veemonHidden ? strings.showPet : strings.hidePet).arg("Veemon"));
+        growlmon->setText(QString::fromUtf8(growlmonHidden ? strings.showPet : strings.hidePet).arg("Growlmon"));
+        const bool canMeet = flags.size() == 4 && !tucked && !stopped;
+        const bool hasVeemon = canMeet && !veemonHidden;
+        const bool hasGrowlmon = canMeet && !growlmonHidden;
+        trio->setText(QString::fromUtf8(strings.trio));
         trio->setEnabled(hasVeemon && hasGrowlmon);
+        duos->setTitle(QString::fromUtf8(strings.duos));
+        lopmonVeemon->setText(QString::fromUtf8(strings.lopmonVeemon));
         lopmonVeemon->setEnabled(hasVeemon);
+        lopmonGrowlmon->setText(QString::fromUtf8(strings.lopmonGrowlmon));
         lopmonGrowlmon->setEnabled(hasGrowlmon);
+        veemonGrowlmon->setText(QString::fromUtf8(strings.veemonGrowlmon));
         veemonGrowlmon->setEnabled(hasVeemon && hasGrowlmon);
+        languages->setTitle(QString::fromUtf8(strings.language));
+        for (auto *action : languageGroup.actions()) {
+            action->setChecked(action->data().toInt() == language);
+        }
+        quit->setText(QString::fromUtf8(strings.quit));
+    };
+    auto refreshMenu = [&]() {
+        const auto state = run(ensure+"print(JSON.stringify([w.readConfig('tuckedAway','false'),"
+            "w.readConfig('paused','false'),w.readConfig('veemonHidden','false'),"
+            "w.readConfig('growlmonHidden','false')]));");
+        flags = QJsonDocument::fromJson(state.toUtf8()).array();
+        updateMenu();
+    };
+    updateMenu();
+    QObject::connect(&menu, &QMenu::aboutToShow, refreshMenu);
+    QObject::connect(&languageGroup, &QActionGroup::triggered, [&](QAction *action) {
+        const int selected = action->data().toInt();
+        if (selected == language) return;
+        const auto code = QLatin1String(languageIds[selected]);
+        settings.setValue(localeKey, QString(code));
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+            settings.setValue(localeKey, QString::fromLatin1(languageIds[language]));
+            updateMenu();
+            std::fputs("Não foi possível salvar o idioma do Digibobos.\\n", stderr);
+            return;
+        }
+        language = selected;
+        run(ensure + updateLocale.arg(code));
+        refreshMenu();
     });
     auto flip=[&](const QString& key){ write(key,QString("String(w.readConfig('%1','false'))!=='true'").arg(key)); };
     QObject::connect(visibility,&QAction::triggered,[&](){flip("tuckedAway");});
@@ -146,8 +247,10 @@ int main(int argc,char **argv) {
         if (!widgetReady) {
             const QString name=qEnvironmentVariable("USER",QStringLiteral("amigo"));
             const auto json=QJsonDocument(QJsonArray{name}).toJson(QJsonDocument::Compact);
-            widgetReady=run(ensure+QString("w.writeConfig('accountName',%1[0]);w.reloadConfig();print('ok');")
-                .arg(QString::fromUtf8(json)))=="ok";
+            const auto code = QLatin1String(languageIds[language]);
+            widgetReady = run(ensure + QString("w.writeConfig('accountName',%1[0]);")
+                .arg(QString::fromUtf8(json)) + updateLocale.arg(code) + "print('ok');") == "ok";
+            if (widgetReady) refreshMenu();
         }
         if (!tray.isVisible() && QSystemTrayIcon::isSystemTrayAvailable()) tray.show();
         if (widgetReady && tray.isVisible()) {startup.stop(); return;}

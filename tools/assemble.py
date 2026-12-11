@@ -10,6 +10,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+SCENE_KEYS = ("0-1", "0-2", "1-2", "0-1-2")
+SCENE_MASKS = (3, 5, 6, 7)
+ADAPTED_LANGUAGES = ("en", "es")
 
 
 def require(path):
@@ -32,9 +35,16 @@ def scenes():
     new = json.loads((ROOT / "content/novas.json").read_text(encoding="utf-8"))
     for earlier, added in zip(old["solo"], new["solo"], strict=True):
         earlier.extend(added)
-    for name in ("0-1", "0-2", "1-2", "0-1-2"):
+    for name in SCENE_KEYS:
         old[name].extend(new[name])
     return old, new
+
+
+def adapted_catalogs():
+    return {
+        language: json.loads((ROOT / f"content/{language}.json").read_text(encoding="utf-8"))
+        for language in ADAPTED_LANGUAGES
+    }
 
 
 def write_kde_lines(target, new):
@@ -56,6 +66,14 @@ def write_kde_lines(target, new):
     ])
     for name, group in (("lopmonGrowlmon", "0-2"), ("veemonGrowlmon", "1-2"), ("trios", "0-1-2")):
         extend(name, new[group])
+    localized = {
+        language: {
+            "solo": data["solo"],
+            "scenes": {mask: data[key] for mask, key in zip(SCENE_MASKS, SCENE_KEYS, strict=True)},
+        }
+        for language, data in adapted_catalogs().items()
+    }
+    body += f"\nconst localized = {json.dumps(localized, ensure_ascii=False)}\n"
     target.write_text(body, encoding="utf-8")
 
 
@@ -94,7 +112,8 @@ def windows(args):
         shutil.copy2(ROOT / "windows" / file, build)
     copy_art(args.art / "windows", build)
     old, _ = scenes()
-    (build / "cenas.json").write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    for suffix, data in {"": old, **{f".{lang}": data for lang, data in adapted_catalogs().items()}}.items():
+        (build / f"cenas{suffix}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     subprocess.run([sys.executable, str(build / "embed.py")], check=True, cwd=build)
     env = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": str(build / "zig-cache")}
     subprocess.run([args.zig, "rc", "/fo", "digibobos.res", "digibobos.rc"], check=True, cwd=build, env=env)

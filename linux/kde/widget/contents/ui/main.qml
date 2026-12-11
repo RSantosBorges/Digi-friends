@@ -21,7 +21,29 @@ PlasmoidItem {
     readonly property bool walking: !paused && !tucked && !fullscreenBlocked && visible && stage !== null
     readonly property bool veemonHidden: !!preferences.veemonHidden
     readonly property bool growlmonHidden: !!preferences.growlmonHidden
-    readonly property string accountName: preferences.accountName || "amigo"
+    readonly property string language: preferences.language === "en" || preferences.language === "es" ? preferences.language : "pt"
+    readonly property var localeCatalog: language === "pt" ? null : Lines.localized[language]
+    readonly property string accountName: preferences.accountName || wording("amigo", "friend", "amigo")
+    property bool languageReady: false
+    Component.onCompleted: languageReady = true
+    onLanguageChanged: {
+        if (!languageReady) return
+        stopEncounter()
+        requestKind = -1
+        lastScenes = ({})
+        speechEnd.stop()
+        retryGreeting.stop()
+        speaking = false
+        pairLine = ""
+        replyText = ""
+        clickGreeting = false
+        lineIndex = 0
+        lastClickLine = -1
+        automaticCount = 0
+    }
+    function wording(portuguese, english, spanish) {
+        return language === "en" ? english : language === "es" ? spanish : portuguese
+    }
     readonly property int availableMask: walking ? 1 | (veemonHidden ? 0 : 2) | (growlmonHidden ? 0 : 4) : 0
     readonly property int partyRequest: preferences.partyRequest
     readonly property int lopmonGrowlmonRequest: preferences.lopmonGrowlmonRequest
@@ -108,7 +130,7 @@ PlasmoidItem {
     property int portraitPose: 0
     property int lineIndex: 0
     property real hopOffset: 0
-    readonly property var phrases: ([
+    readonly property var phrases: localeCatalog ? localeCatalog.solo[0].map(Lines.phrase) : ([
         {text:"Oi, {usuario}! Tudo bem por aí?"},
         {text:"Olha meu pulinho!"},
         {text:"Só dando uma voltinha."},
@@ -121,7 +143,7 @@ PlasmoidItem {
     property string replyText: ""
     property int automaticCount: 0
     property int lastClickLine: -1
-    readonly property var conversation: phrases[lineIndex]
+    readonly property var conversation: phrases[lineIndex] || phrases[0]
     readonly property bool canAnswer: speaking && !pairLine && !crouching && !replyText && !!conversation.yes
     readonly property bool showPortrait: speaking || (hopCrouch && clickGreeting)
     readonly property int activePortrait: hopCrouch ? 4 : clickGreeting && hop.running ? 3 : portraitPose
@@ -211,6 +233,7 @@ PlasmoidItem {
         active: !root.tucked && !root.veemonHidden && !root.fullscreenBlocked && root.visible
         paused: root.paused
         accountName: root.accountName
+        language: root.language
         pairBusy: (root.encounterMask & 2) !== 0
         onInterrupted: if (pairBusy) root.stopEncounter()
         onMeetRequested: root.queueEncounter(3)
@@ -226,6 +249,7 @@ PlasmoidItem {
         active: !root.tucked && !root.growlmonHidden && !root.fullscreenBlocked && root.visible
         paused: root.paused
         accountName: root.accountName
+        language: root.language
         pairBusy: (root.encounterMask & 4) !== 0
         onInterrupted: if (pairBusy) root.stopEncounter()
         onMeetRequested: root.queueEncounter(7)
@@ -287,7 +311,7 @@ PlasmoidItem {
         }
         if (!meeting) return
         const mask = meeting.mask
-        const pool = Lines.scenesFor(mask)
+        const pool = localeCatalog ? localeCatalog.scenes[mask] : Lines.scenesFor(mask)
         const which = engine.pick(pool.length, lastScenes[mask] ?? -1, Math.random())
         lastScenes[mask] = which
         if (mask !== 7) lastPair = mask
@@ -307,7 +331,7 @@ PlasmoidItem {
         if (encounterMask & 2) veemon.approaching = false
         if (encounterMask & 4) growlmon.approaching = false
         encounterPhase = 2
-        console.info("Digibobos: encontro iniciado, grupo " + encounterMask)
+        console.info("Digibobos: encontro iniciado, grupo " + encounterMask + ", idioma " + language)
         sayPart(0)
     }
     function sayPart(n) {
@@ -362,7 +386,8 @@ PlasmoidItem {
             else if (action === (pet.isGrowlmon ? "roar" : "bump")) pet.recoil()
             else pet.hop()
         }
-        console.info(encounterMask === 7 ? "Prism Digimon: cena do trio concluída" : "Prism Digimon: cena da dupla concluída, grupo " + encounterMask)
+        const message = encounterMask === 7 ? "Prism Digimon: cena do trio concluída" : "Prism Digimon: cena da dupla concluída, grupo " + encounterMask
+        console.info(message + ", idioma " + language)
         duetStep.interval = restingScene ? 3100 : 1000
         duetStep.restart()
     }
@@ -414,8 +439,8 @@ PlasmoidItem {
             anchors.fill: parent
             visible: root.tucked || !root.stage
             icon.name: "face-smile"
-            Accessible.name: "Mostrar Lopmon"
-            Controls.ToolTip.text: "Mostrar Lopmon"
+            Accessible.name: root.wording("Mostrar Lopmon", "Show Lopmon", "Mostrar a Lopmon")
+            Controls.ToolTip.text: root.wording("Mostrar Lopmon", "Show Lopmon", "Mostrar a Lopmon")
             Controls.ToolTip.visible: hovered
             onClicked: {
                 if (root.tucked) root.toggleHide()
@@ -561,7 +586,7 @@ PlasmoidItem {
                 anchors.centerIn: parent
                 color: "#e8fcff"
                 font.pixelSize: 11
-                text: root.paused ? "Lopmon  ·  Pausado" : "Lopmon"
+                text: root.paused ? "Lopmon  ·  " + root.wording("Pausado", "Paused", "En pausa") : "Lopmon"
             }
         }
         MouseArea {
@@ -625,16 +650,16 @@ PlasmoidItem {
 
     Controls.Menu {
         id: petMenu
-        Controls.MenuItem { text: "Juntar o trio"; enabled: root.canMeet(7); onTriggered: root.queueEncounter(7) }
-        Controls.MenuItem { text: "Lopmon e Veemon"; enabled: root.canMeet(3); onTriggered: root.queueEncounter(3) }
-        Controls.MenuItem { text: "Lopmon e Growlmon"; enabled: root.canMeet(5); onTriggered: root.queueEncounter(5) }
-        Controls.MenuItem { text: "Veemon e Growlmon"; enabled: root.canMeet(6); onTriggered: root.queueEncounter(6) }
-        Controls.MenuItem { text: root.paused ? "Voltar a passear" : "Pausar a dupla"; onTriggered: root.togglePause() }
-        Controls.MenuItem { text: root.tucked ? "Mostrar Lopmon" : "Guardar Lopmon"; onTriggered: root.toggleHide() }
+        Controls.MenuItem { text: root.wording("Juntar o trio", "Gather the trio", "Reunir al trío"); enabled: root.canMeet(7); onTriggered: root.queueEncounter(7) }
+        Controls.MenuItem { text: root.wording("Lopmon e Veemon", "Lopmon and Veemon", "Lopmon y Veemon"); enabled: root.canMeet(3); onTriggered: root.queueEncounter(3) }
+        Controls.MenuItem { text: root.wording("Lopmon e Growlmon", "Lopmon and Growlmon", "Lopmon y Growlmon"); enabled: root.canMeet(5); onTriggered: root.queueEncounter(5) }
+        Controls.MenuItem { text: root.wording("Veemon e Growlmon", "Veemon and Growlmon", "Veemon y Growlmon"); enabled: root.canMeet(6); onTriggered: root.queueEncounter(6) }
+        Controls.MenuItem { text: root.paused ? root.wording("Voltar a passear", "Resume walking", "Volver a pasear") : root.wording("Pausar a dupla", "Pause the pair", "Pausar a la pareja"); onTriggered: root.togglePause() }
+        Controls.MenuItem { text: root.tucked ? root.wording("Mostrar Lopmon", "Show Lopmon", "Mostrar a Lopmon") : root.wording("Guardar Lopmon", "Hide Lopmon", "Ocultar a Lopmon"); onTriggered: root.toggleHide() }
     }
 
     Plasmoid.contextualActions: [
-        PlasmaCore.Action { text: root.paused ? "Voltar a passear" : "Pausar Lopmon"; onTriggered: root.togglePause() },
-        PlasmaCore.Action { text: root.tucked ? "Mostrar Lopmon" : "Guardar Lopmon"; onTriggered: root.toggleHide() }
+        PlasmaCore.Action { text: root.paused ? root.wording("Voltar a passear", "Resume walking", "Volver a pasear") : root.wording("Pausar Lopmon", "Pause Lopmon", "Pausar a Lopmon"); onTriggered: root.togglePause() },
+        PlasmaCore.Action { text: root.tucked ? root.wording("Mostrar Lopmon", "Show Lopmon", "Mostrar a Lopmon") : root.wording("Guardar Lopmon", "Hide Lopmon", "Ocultar a Lopmon"); onTriggered: root.toggleHide() }
     ]
 }
