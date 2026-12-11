@@ -6,13 +6,13 @@ Lopmon, Veemon e Growlmon passeiam pela área de trabalho. Clique para conversar
 
 O DigiFriends continua o Digibobos. A atualização preserva os sprites fornecidos, as ações da bandeja e as falas da versão 1.4, e acrescenta 14 interações sobre o Mundo Digital, DigiOvos, dados da RAM e downloads sem energia. As piadas são ficção. O programa não mede o tráfego de downloads.
 
-![Diagrama com balões independentes, arraste e bandeja](docs/desktop.svg)
+![Lopmon, Growlmon e Veemon na área de trabalho](docs/captura-desktop.png)
 
-**1** Clique no mascote e escolha uma resposta se aparecer no balão. **2** Arraste para reposicionar. **3** Abra a bandeja.
+Clique em um mascote pra conversar e arraste pra mudar de lugar.
 
-![Diagrama do menu da bandeja](docs/tray.svg)
+![Menu da bandeja do DigiFriends em português](docs/captura-bandeja.png)
 
-**1** Convide qualquer dupla ou o trio. **2** Pause ou retome. **3** Guarde ou mostre a turma ou um mascote. **4** Saia. Os desenhos são esquemas e os controles seguem a aparência do sistema.
+Na bandeja, você pode pausar os mascotes, esconder a turma, convidar uma dupla ou o trio e escolher quem fica visível.
 
 ## Estrutura do projeto
 

@@ -6,13 +6,13 @@ Lopmon, Veemon y Growlmon pasean por tu escritorio. Haz clic para conversar, arr
 
 DigiFriends continúa Digibobos. Conserva los sprites suministrados, las acciones de la bandeja y los diálogos de la versión 1.4, y añade 14 interacciones sobre el Mundo Digital, los digihuevos, los datos de la RAM y las descargas con poca energía. Los chistes son ficticios. La aplicación no mide el tráfico de descargas.
 
-![Diagrama con bocadillos independientes, arrastre y bandeja](docs/desktop.svg)
+![Lopmon, Growlmon y Veemon en el escritorio](docs/captura-desktop.png)
 
-**1** Haz clic en una mascota y elige una respuesta si aparece. **2** Arrastra para moverla. **3** Abre el menú de la bandeja.
+Haz clic en una mascota para conversar o arrástrala a otro lugar.
 
-![Diagrama del menú de la bandeja](docs/tray.svg)
+![Menú de la bandeja de DigiFriends en portugués](docs/captura-bandeja.png)
 
-**1** Invita a cualquier pareja o al trío. **2** Pausa o reanuda. **3** Oculta o muestra al grupo o a una mascota. **4** Cierra la aplicación. Los diagramas son esquemas y el aspecto depende del sistema.
+Desde la bandeja puedes pausar a las mascotas, ocultar el grupo, invitar a una pareja o al trío y elegir quién queda visible.
 
 ## Estructura del proyecto
 

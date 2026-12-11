@@ -6,13 +6,13 @@ Lopmon, Veemon and Growlmon roam your desktop. Click to talk, drag to move a fri
 
 DigiFriends continues Digibobos. It preserves the supplied sprites, tray actions and 1.4 dialogue, and adds 14 interactions about the Digital World, Digi-Eggs, RAM data and low-energy downloads. The jokes are fictional. The app does not measure download traffic.
 
-![Diagram showing independent bubbles, dragging and the tray](docs/desktop.svg)
+![Lopmon, Growlmon and Veemon on the desktop](docs/captura-desktop.png)
 
-**1** Click a friend and choose a reply if offered. **2** Drag to move a friend. **3** Open the tray menu.
+Click a friend to talk or drag them to a new spot.
 
-![Diagram of the tray menu](docs/tray.svg)
+![The DigiFriends tray menu shown in Portuguese](docs/captura-bandeja.png)
 
-**1** Invite any pair or the trio. **2** Pause or resume. **3** Hide or show the group or a friend. **4** Quit. The diagrams illustrate the controls. Their appearance depends on your system.
+Use the tray to pause your friends, hide the group, invite a pair or the trio, and choose who stays visible.
 
 ## Project layout
 
