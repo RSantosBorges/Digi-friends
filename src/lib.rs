@@ -1,7 +1,7 @@
 mod content;
 #[path = "../linux/cosmic/engine.rs"]
 mod layer;
-#[path = "../windows/engine.rs"]
+#[path = "../windows/src/engine.rs"]
 mod windows;
 
 #[derive(Clone, Copy)]

@@ -2,6 +2,8 @@
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
   <kcfgfile name=""/>
   <group name="General">
+    <!-- Armado pela bandeja somente ao criar seu próprio applet. -->
+    <entry name="digiFriendsManaged" type="Bool"><default>false</default></entry>
     <entry name="paused" type="Bool"><default>false</default></entry>
     <entry name="tuckedAway" type="Bool"><default>false</default></entry>
     <entry name="veemonHidden" type="Bool"><default>false</default></entry>

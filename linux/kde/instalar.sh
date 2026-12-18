@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-name=io.prismstation.digibobos
+name=io.prismstation.digifriends
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
 bin="$HOME/.local/bin"
-legacy_app="$data/applications/$name.desktop"
-legacy_auto="$config/autostart/$name.desktop"
 app="$data/applications/$name.kde.desktop"
 auto="$config/autostart/$name.kde.desktop"
 widget="$data/plasma/plasmoids/$name"
-assets="$data/digibobos"
-marker="$assets/.instalado-pelo-digibobos"
+assets="$data/digifriends-kde"
+marker="$assets/.instalado-pelo-digifriends-kde"
 mode=${1:---ajuda}
 case "$mode" in
   --check|--instalar|--desinstalar) ;;
@@ -21,33 +19,38 @@ if (( $# > 2 )) || { (( $# == 2 )) && [[ "$mode:${2:-}" != --instalar:--autostar
     printf 'Opção desconhecida.\n' >&2; exit 2
 fi
 is_kde_shortcut() {
-    local path=$1
+    local path=$1 executable=${2:-"$bin/digifriends-kde"}
     [[ ! -L "$path" && -f "$path" ]] &&
-        grep -Fxq -- "Exec=\"$bin/digibobos\"" "$path" &&
+        grep -Fxq -- "Exec=\"$executable\"" "$path" &&
         grep -Fxq 'OnlyShowIn=KDE;' "$path"
 }
-if [[ "$mode" != --check ]]; then
+lock_install_destinations() {
     if [[ "$mode" == --instalar ]]; then
         mkdir -p -- "$data"
     fi
-    [[ -d "$data" ]] || { printf "Nenhuma instalação do Digibobos encontrada.\n" >&2; exit 3; }
+    [[ -d "$data" ]] || { printf "Nenhuma instalação do DigiFriends encontrada.\n" >&2; exit 3; }
     # O diretório XDG permanece no lugar na instalação e na desinstalação.
     exec {lock}<"$data"
     flock -x "$lock"
 
-    # Mantenha os atalhos de uma instalação KDE anterior. O nome antigo
-    # também foi usado pelo COSMIC, que tem um Exec diferente.
-    if [[ -f "$marker" ]]; then
-        if [[ ! -e "$app" && ! -L "$app" ]] && is_kde_shortcut "$legacy_app"; then
-            app=$legacy_app
-        fi
-        if [[ ! -e "$auto" && ! -L "$auto" ]] && is_kde_shortcut "$legacy_auto"; then
-            auto=$legacy_auto
+    # Adapter for an earlier KDE install: never delete its files or relabel
+    # the shared old menu ID, which was also used by a separate COSMIC build.
+    if [[ "$mode" == --instalar ]]; then
+        local legacy_name=io.prismstation.digibobos
+        local legacy_bin="$bin/digibobos"
+        local legacy_assets="$data/digibobos"
+        if [[ -e "$legacy_assets/.instalado-pelo-digibobos" || -L "$legacy_assets/.instalado-pelo-digibobos" ]] ||
+           is_kde_shortcut "$data/applications/$legacy_name.kde.desktop" "$legacy_bin" ||
+           is_kde_shortcut "$data/applications/$legacy_name.desktop" "$legacy_bin" ||
+           is_kde_shortcut "$config/autostart/$legacy_name.kde.desktop" "$legacy_bin" ||
+           is_kde_shortcut "$config/autostart/$legacy_name.desktop" "$legacy_bin"; then
+            printf 'Foi encontrada uma edição KDE anterior. Feche-a e use o instalador antigo com --desinstalar antes de instalar o DigiFriends. Nenhum arquivo anterior foi alterado.\n' >&2
+            exit 3
         fi
     fi
-    for path in "$bin/digibobos" "$widget" "$app" "$assets" "$auto" "$marker"; do
+    for path in "$bin/digifriends-kde" "$widget" "$app" "$assets" "$auto" "$marker"; do
         if [[ -L "$path" ]]; then
-            printf 'Link simbólico em um destino do Digibobos: %s\n' "$path" >&2
+            printf 'Link simbólico em um destino do DigiFriends: %s\n' "$path" >&2
             exit 3
         fi
     done
@@ -57,21 +60,47 @@ if [[ "$mode" != --check ]]; then
             exit 3
         fi
     done
-fi
+}
 if [[ "$mode" == --desinstalar ]]; then
-    [[ -f "$marker" ]] || { printf "Nenhuma instalação do Digibobos encontrada.\n" >&2; exit 3; }
-    if [[ -x "$bin/digibobos" ]]; then
-        "$bin/digibobos" --remove-widget || { printf 'Feche Digibobos na bandeja e repita dentro da sessão do Plasma.\n' >&2; exit 3; }
+    lock_install_destinations
+    [[ -f "$marker" ]] || { printf "Nenhuma instalação do DigiFriends encontrada.\n" >&2; exit 3; }
+    if [[ -x "$bin/digifriends-kde" ]]; then
+        "$bin/digifriends-kde" --remove-widget || { printf 'Feche DigiFriends na bandeja e repita dentro da sessão do Plasma.\n' >&2; exit 3; }
     fi
-    rm -f -- "$bin/digibobos" "$app" "$auto"
+    rm -f -- "$bin/digifriends-kde" "$app" "$auto"
     rm -rf -- "$widget" "$assets"
-    printf 'Digibobos removido.\n'
+    printf 'DigiFriends removido.\n'
     exit 0
 fi
+# Valide a árvore do pacote antes de criar XDG_DATA_HOME ou reservar destinos.
+# O checkout puro não inclui os recursos gerados por digi-kde.
+ui="$PWD/widget/contents/ui"
+required=(
+    bandeja/main.cpp bandeja/icone.png widget/metadata.json
+    widget/contents/config/main.xml
+    "$ui/main.qml" "$ui/Veemon.qml" "$ui/Dueto.js"
+    "$ui/DigiEngine/qmldir" "$ui/DigiEngine/libdigi_plasma.so"
+)
+for pose in small-{0..14} portrait-{0..4}; do required+=("$ui/$pose.png"); done
+for pet in veemon growlmon; do
+    for pose in front-{0..5} back-{0..5} crouch damage hop sit portrait-{0..2} portrait-hop; do
+        required+=("$ui/$pet/$pose.png")
+    done
+done
+for path in "${required[@]}"; do
+    if [[ ! -f "$path" || ! -r "$path" || ! -s "$path" ]]; then
+        printf 'Pacote KDE incompleto: %s. Use o pacote montado pelo alvo digi-kde.\n' "${path#"$PWD/"}" >&2
+        exit 1
+    fi
+done
+
 for tool in c++ pkg-config plasmashell; do
     command -v "$tool" >/dev/null || { printf 'Dependência ausente: %s (veja LEIA-ME.md)\n' "$tool" >&2; exit 1; }
 done
-pkg-config --exists Qt6Widgets Qt6DBus || { printf 'Faltam os arquivos de desenvolvimento do Qt 6 (veja LEIA-ME.md).\n' >&2; exit 1; }
+pkg-config --exists Qt6Widgets Qt6DBus Qt6Qml || {
+    printf 'Faltam os arquivos de desenvolvimento do Qt 6 Base/Declarative (veja LEIA-ME.md).\n' >&2
+    exit 1
+}
 tmp=$(mktemp -d)
 pending=
 staged_assets=
@@ -84,22 +113,59 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# Carregue o mesmo import QML do widget num processo temporário sem interface
+# gráfica. Assim Qt/libc/C++ incompatíveis e um diálogo JS inválido aparecem
+# antes de copiar o pacote. Não use ldd para executar a inspeção.
+cat > "$tmp/check-module.cpp" <<'CPP'
+#include <QCoreApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QUrl>
+#include <cstdio>
+#include <memory>
+
+int main(int argc, char **argv) {
+    QCoreApplication app(argc, argv);
+    if (app.arguments().size() != 2) return 2;
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData(R"qml(
+import "DigiEngine" as Native
+import "Dueto.js" as Lines
+Native.Behavior { property real probeResult: step(0, 1, 1) }
+)qml", QUrl::fromLocalFile(app.arguments().at(1) + "/.digi-check.qml"));
+    if (component.isReady()) {
+        const std::unique_ptr<QObject> probe(component.create());
+        if (probe && probe->property("probeResult").toDouble() == 1.0) return 0;
+    }
+    for (const auto &error : component.errors())
+        std::fprintf(stderr, "%s\n", qPrintable(error.toString()));
+    return 1;
+}
+CPP
+# shellcheck disable=SC2046
+c++ -std=c++17 -fPIC -Wall -Wextra -Werror "$tmp/check-module.cpp" -o "$tmp/check-module" $(pkg-config --cflags --libs Qt6Qml)
+if ! "$tmp/check-module" "$ui"; then
+    printf 'O módulo QML do pacote KDE não carregou com as bibliotecas locais. Recompile o alvo digi-kde nesta distribuição.\n' >&2
+    exit 1
+fi
 # pkg-config retorna uma lista de argumentos, não um único argumento.
 # shellcheck disable=SC2046
-c++ -std=c++17 -O2 -fPIC -Wall -Wextra -Werror bandeja/main.cpp -o "$tmp/digibobos" $(pkg-config --cflags --libs Qt6Widgets Qt6DBus)
+c++ -std=c++17 -O2 -fPIC -Wall -Wextra -Werror bandeja/main.cpp -o "$tmp/digifriends-kde" $(pkg-config --cflags --libs Qt6Widgets Qt6DBus)
 if [[ "$mode" == --check ]]; then
-    printf 'Compilação OK.\n'
-    "$tmp/digibobos" --check-plasma
+    printf 'Compilação da bandeja e carregamento do módulo QML OK.\n'
+    "$tmp/digifriends-kde" --check-plasma
     exit
 fi
-for path in "$bin/digibobos" "$assets/icone.png"; do
+lock_install_destinations
+for path in "$bin/digifriends-kde" "$assets/icone.png"; do
     case "$path" in
         *'$'*|*'`'*|*'%'*|*'\'*|*'"'*|*$'\n'*|*$'\r'*|*$'\t'*)
             printf 'Caminho incompatível com o atalho: %s\n' "$path" >&2; exit 2 ;;
     esac
 done
 if [[ ! -f "$marker" ]]; then
-    for path in "$bin/digibobos" "$widget" "$app" "$assets" "$auto"; do
+    for path in "$bin/digifriends-kde" "$widget" "$app" "$assets" "$auto"; do
         if [[ -e "$path" ]]; then
             printf 'Destino existente sem marcador do instalador: %s\n' "$path" >&2
             exit 3
@@ -107,7 +173,7 @@ if [[ ! -f "$marker" ]]; then
     done
     # Reserve os destinos antes de copiar arquivos. O marcador também permite
     # repetir uma tentativa interrompida depois desta etapa.
-    staged_assets=$(mktemp -d -- "$data/.digibobos.XXXXXXXX")
+    staged_assets=$(mktemp -d -- "$data/.digifriends-kde.XXXXXXXX")
     touch -- "$staged_assets/${marker##*/}"
     mv -nT -- "$staged_assets" "$assets"
     if [[ -e "$staged_assets" ]]; then
@@ -119,19 +185,19 @@ fi
 
 publish_file() {
     local mode=$1 source=$2 destination=$3
-    pending=$(mktemp -- "$(dirname -- "$destination")/.digibobos.XXXXXXXX")
+    pending=$(mktemp -- "$(dirname -- "$destination")/.digifriends-kde.XXXXXXXX")
     install -m "$mode" -- "$source" "$pending"
     mv -fT -- "$pending" "$destination"
     pending=
 }
 
 mkdir -p -- "$widget" "$bin" "$data/applications"
-cat > "$tmp/digibobos.desktop" <<DESKTOP
+cat > "$tmp/digifriends-kde.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Digibobos
+Name=DigiFriends
 Comment=Lopmon, Veemon e Growlmon na área de trabalho
-Exec="$bin/digibobos"
+Exec="$bin/digifriends-kde"
 Icon=$assets/icone.png
 Terminal=false
 OnlyShowIn=KDE;
@@ -140,10 +206,10 @@ StartupNotify=false
 DESKTOP
 cp -a -- widget/. "$widget/"
 publish_file 644 bandeja/icone.png "$assets/icone.png"
-publish_file 755 "$tmp/digibobos" "$bin/digibobos"
-publish_file 644 "$tmp/digibobos.desktop" "$app"
+publish_file 755 "$tmp/digifriends-kde" "$bin/digifriends-kde"
+publish_file 644 "$tmp/digifriends-kde.desktop" "$app"
 if [[ "${2:-}" == --autostart ]]; then
     mkdir -p -- "$config/autostart"
-    publish_file 644 "$tmp/digibobos.desktop" "$auto"
+    publish_file 644 "$tmp/digifriends-kde.desktop" "$auto"
 fi
-printf 'Instalado. Procure por Digibobos no menu do KDE ou execute: "%s"\n' "$bin/digibobos"
+printf 'Instalado. Procure por DigiFriends no menu do KDE ou execute: "%s"\n' "$bin/digifriends-kde"

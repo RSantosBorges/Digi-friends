@@ -331,7 +331,7 @@ PlasmoidItem {
         if (encounterMask & 2) veemon.approaching = false
         if (encounterMask & 4) growlmon.approaching = false
         encounterPhase = 2
-        console.info("Digibobos: encontro iniciado, grupo " + encounterMask + ", idioma " + language)
+        console.info("DigiFriends: encontro iniciado, grupo " + encounterMask + ", idioma " + language)
         sayPart(0)
     }
     function sayPart(n) {
@@ -386,7 +386,7 @@ PlasmoidItem {
             else if (action === (pet.isGrowlmon ? "roar" : "bump")) pet.recoil()
             else pet.hop()
         }
-        const message = encounterMask === 7 ? "Prism Digimon: cena do trio concluída" : "Prism Digimon: cena da dupla concluída, grupo " + encounterMask
+        const message = encounterMask === 7 ? "DigiFriends: cena do trio concluída" : "DigiFriends: cena da dupla concluída, grupo " + encounterMask
         console.info(message + ", idioma " + language)
         duetStep.interval = restingScene ? 3100 : 1000
         duetStep.restart()

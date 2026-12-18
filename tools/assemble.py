@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+from artwork import ICONS, icon_path
+
 ROOT = Path(__file__).resolve().parents[1]
 SCENE_KEYS = ("0-1", "0-2", "1-2", "0-1-2")
 SCENE_MASKS = (3, 5, 6, 7)
@@ -21,8 +23,10 @@ def require(path):
     return path
 
 
-def copy_art(source, output):
+def copy_art(source, output, *, skip=()):
     for item in require(source).iterdir():
+        if item.name in skip:
+            continue
         destination = output / item.name
         if item.is_dir():
             shutil.copytree(item, destination, dirs_exist_ok=True)
@@ -79,10 +83,12 @@ def write_kde_lines(target, new):
 
 def cosmic(args):
     require(args.art / "cosmic/sprites")
-    require(args.art / "cosmic/digibobos.png")
-    for file in ("digibobos.py", "instalar-menu.sh"):
+    icon, artwork = icon_path(args.art / "cosmic", "cosmic")
+    require(artwork)
+    for file in ("digifriends.py", "instalar-menu.sh"):
         shutil.copy2(ROOT / "linux" / "cosmic" / file, args.output)
-    copy_art(args.art / "cosmic", args.output)
+    copy_art(args.art / "cosmic", args.output, skip=ICONS["cosmic"])
+    shutil.copy2(artwork, args.output / icon)
     shutil.copy2(require(args.library), args.output)
 
 
@@ -105,25 +111,27 @@ def kde(args):
 
 def windows(args):
     require(args.art / "windows/sprites")
-    require(args.art / "windows/digibobos.ico")
+    icon, artwork = icon_path(args.art / "windows", "windows")
+    require(artwork)
     build = args.output / ".build"
     build.mkdir(exist_ok=True)
-    for file in ("digibobos.c", "digibobos.rc", "windows-engine.h", "embed.py"):
-        shutil.copy2(ROOT / "windows" / file, build)
-    copy_art(args.art / "windows", build)
+    for file in ("digifriends.c", "digifriends.rc", "windows-engine.h", "embed.py"):
+        shutil.copy2(ROOT / "windows" / "src" / file, build)
+    copy_art(args.art / "windows", build, skip=ICONS["windows"])
+    shutil.copy2(artwork, build / icon)
     old, _ = scenes()
     for suffix, data in {"": old, **{f".{lang}": data for lang, data in adapted_catalogs().items()}}.items():
         (build / f"cenas{suffix}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     subprocess.run([sys.executable, str(build / "embed.py")], check=True, cwd=build)
     env = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": str(build / "zig-cache")}
-    subprocess.run([args.zig, "rc", "/fo", "digibobos.res", "digibobos.rc"], check=True, cwd=build, env=env)
+    subprocess.run([args.zig, "rc", "/fo", "digifriends.res", "digifriends.rc"], check=True, cwd=build, env=env)
     subprocess.run([
         args.zig, "cc", "-target", "x86_64-windows-gnu", "-O2", "-Wall", "-Wextra", "-Werror",
-        "-c", "digibobos.c", "-o", "digibobos.o",
+        "-c", "digifriends.c", "-o", "digifriends.o",
     ], check=True, cwd=build, env=env)
     subprocess.run([
         args.zig, "cc", "-target", "x86_64-windows-gnu", "-s", "-Wl,--subsystem,windows",
-        "digibobos.o", "digibobos.res", str(require(args.library)), "-luser32", "-lgdi32", "-lshell32",
+        "digifriends.o", "digifriends.res", str(require(args.library)), "-luser32", "-lgdi32", "-lshell32",
         "-ladvapi32", "-lbcrypt", "-lws2_32", "-luserenv", "-lntdll", "-lunwind", "-o",
         str(args.output / "DigiFriends.exe"),
     ], check=True, cwd=build, env=env)

@@ -248,15 +248,24 @@ impl Layer {
         }
     }
 
+    fn can_start_scene(&self, group: usize) -> bool {
+        self.width != 0
+            && MASKS.get(group).is_some_and(|mask| {
+                self.pets.iter().enumerate().all(|(i, pet)| {
+                    mask & (1 << i) == 0 || pet.visible
+                })
+            })
+    }
+
     fn start_scene(&mut self, group: usize, forced_index: Option<usize>) -> bool {
+        if !self.can_start_scene(group) {
+            return false;
+        }
         let mask = MASKS[group];
         let mut members = [0; 3];
         let mut count = 0;
         for i in 0..3 {
             if mask & (1 << i) != 0 {
-                if !self.pets[i].visible || self.width == 0 {
-                    return false;
-                }
                 members[count] = i;
                 count += 1;
             }
@@ -758,7 +767,7 @@ extern "C" fn digi_layer_pet(layer: &mut Layer, who: usize, visible: bool) {
 
 #[no_mangle]
 extern "C" fn digi_layer_invite(layer: &mut Layer, group: usize) -> bool {
-    if group >= MASKS.len() {
+    if !layer.can_start_scene(group) {
         return false;
     }
     layer.end_scene();
@@ -931,6 +940,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn rejected_invites_preserve_an_encounter_and_a_valid_invite_replaces_it() {
+        let mut layer = Layer::new(13);
+        assert!(!digi_layer_invite(&mut layer, 0));
+        assert_eq!(layer.next_scene, 7.);
+        layer.resize(1280, 720);
+        digi_layer_pet(&mut layer, 2, false);
+        assert!(layer.start_scene(0, Some(0)));
+
+        let row = &localized_catalog(0).scenes[0][0].turns[0].1;
+        layer.speak(0, row, true, 0., None);
+        let serial = layer.dialogue.unwrap().serial;
+        let next_scene = layer.next_scene;
+        let random = layer.random.0;
+
+        for group in [1, 2, 3, MASKS.len(), usize::MAX] {
+            assert!(!digi_layer_invite(&mut layer, group));
+            assert_eq!(layer.mask(), 3);
+            assert_eq!(layer.dialogue.unwrap().serial, serial);
+            assert_eq!(layer.next_scene, next_scene);
+            assert_eq!(layer.random.0, random);
+        }
+
+        digi_layer_pet(&mut layer, 2, true);
+        assert!(digi_layer_invite(&mut layer, 1));
+        assert_eq!(layer.mask(), 5);
+        assert!(layer.dialogue.is_none());
     }
 
     #[test]

@@ -17,10 +17,22 @@ import gi
 gi.require_foreign("cairo")
 for namespace, version in (
     ("Gtk", "3.0"), ("Gdk", "3.0"), ("PangoCairo", "1.0"),
-    ("GtkLayerShell", "0.1"), ("AppIndicator3", "0.1"),
 ):
     gi.require_version(namespace, version)
-from gi.repository import AppIndicator3, Gdk, GLib, GLibUnix, Gtk, GtkLayerShell, Pango, PangoCairo
+from gi.repository import Gdk, GLib, GLibUnix, Gtk, Pango, PangoCairo
+
+# The generic GTK frontend imports the renderer and engine bridge from here.
+# It does not need these compositor-specific pieces, even on Wayland.
+try:
+    gi.require_version("GtkLayerShell", "0.1")
+    from gi.repository import GtkLayerShell
+except (ImportError, ValueError):
+    GtkLayerShell = None
+try:
+    gi.require_version("AppIndicator3", "0.1")
+    from gi.repository import AppIndicator3
+except (ImportError, ValueError):
+    AppIndicator3 = None
 
 BASE = Path(__file__).resolve().parent
 NAMES = ("Lopmon", "Veemon", "Growlmon")
@@ -173,12 +185,12 @@ class Desktop:
         self.plan = None
 
         self.window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
-        self.window.set_title("Digibobos")
+        self.window.set_title("DigiFriends")
         self.window.set_decorated(False)
         self.window.set_app_paintable(True)
         self.window.set_visual(self.window.get_screen().get_rgba_visual())
         GtkLayerShell.init_for_window(self.window)
-        GtkLayerShell.set_namespace(self.window, "digibobos")
+        GtkLayerShell.set_namespace(self.window, "digifriends")
         GtkLayerShell.set_layer(self.window, GtkLayerShell.Layer.BOTTOM)
         GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.NONE)
         for edge in (GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT,
@@ -195,9 +207,9 @@ class Desktop:
         self.window.connect("realize", lambda w: w.get_window().input_shape_combine_region(cairo.Region(), 0, 0))
         self.menu = Gtk.Menu()
         self.controls()
-        self.indicator = AppIndicator3.Indicator.new("digibobos", str(BASE / "digibobos.png"),
+        self.indicator = AppIndicator3.Indicator.new("digifriends", str(BASE / "digifriends.png"),
                                                       AppIndicator3.IndicatorCategory.APPLICATION_STATUS)
-        self.indicator.set_title("Digibobos")
+        self.indicator.set_title("DigiFriends")
         self.indicator.set_menu(self.menu)
         self.indicator.set_status(AppIndicator3.IndicatorStatus.ACTIVE)
         self.window.show_all()
@@ -215,17 +227,20 @@ class Desktop:
         self.hide_item = item(self.menu, "", self.hide)
         self.invite_item = Gtk.MenuItem.new()
         groups = Gtk.Menu()
+        self.invite_rows = []
         for index, members in enumerate(GROUPS):
             label = " + ".join(NAMES[i] for i in members)
-            item(groups, label, lambda index=index: self.invite(index))
+            self.invite_rows.append(item(groups, label, lambda index=index: self.invite(index)))
         self.invite_item.set_submenu(groups)
         self.menu.append(self.invite_item)
         self.menu.append(Gtk.SeparatorMenuItem())
+        self.pet_flags = []
         for i, name in enumerate(NAMES):
             flag = Gtk.CheckMenuItem.new_with_label(name)
             flag.set_active(True)
             flag.connect("toggled", lambda m, i=i: self.toggle_pet(i, m.get_active()))
             self.menu.append(flag)
+            self.pet_flags.append(flag)
 
         self.menu.append(Gtk.SeparatorMenuItem())
         self.language_item = Gtk.MenuItem.new()
@@ -255,6 +270,16 @@ class Desktop:
         self.invite_item.set_label(text["invite"])
         self.language_item.set_label(text["language"])
         self.quit_item.set_label(text["quit"])
+        self.refresh_invites()
+
+    def refresh_invites(self):
+        # A hidden participant cannot join; reflect the Rust predicate in the UI.
+        any_available = False
+        for row, members in zip(self.invite_rows, GROUPS, strict=True):
+            available = all(self.pet_flags[i].get_active() for i in members)
+            row.set_sensitive(available)
+            any_available |= available
+        self.invite_item.set_sensitive(any_available)
 
     def select_language(self, item, code):
         if not item.get_active() or self.language == code:
@@ -268,7 +293,7 @@ class Desktop:
         try:
             save_language(self.language_path, code)
         except OSError as error:
-            print(f"Digibobos: {self.language_path}: {error}", file=sys.stderr)
+            print(f"DigiFriends: {self.language_path}: {error}", file=sys.stderr)
 
     def pause(self):
         self.paused = self.core.pause(self.state)
@@ -286,9 +311,12 @@ class Desktop:
 
     def toggle_pet(self, i, visible):
         self.core.pet(self.state, i, visible)
+        self.refresh_invites()
         self.invalidate()
 
     def invite(self, i):
+        if not all(self.pet_flags[pet].get_active() for pet in GROUPS[i]):
+            return False
         if self.hidden:
             self.hide()
         if self.paused:
@@ -414,7 +442,7 @@ class Desktop:
                     cr.set_source_rgba(*color,.23)
                     cr.fill()
                     self.text(cr,self.layout(label.decode(),bw-12,9,True),bx+6,by+4,(.99,.99,1))
-        if self.region != tuple(rects):
+        if getattr(self, "shape_input", True) and self.region != tuple(rects):
             region = cairo.Region()
             for box in rects:
                 region.union(cairo.RectangleInt(*box))
@@ -501,11 +529,12 @@ def smoke(app):
 
 
 def main():
-    if not GtkLayerShell.is_supported():
-        print("Digibobos COSMIC requer uma sessão Wayland com layer-shell.",file=sys.stderr)
-        return 2
+    if GtkLayerShell is None or AppIndicator3 is None or not GtkLayerShell.is_supported():
+        print("Modo desktop indisponível: faltam layer-shell ou StatusNotifier; usando GTK.", file=sys.stderr)
+        # Signal only an unsupported backend, not a generic failure after startup.
+        return 78
     testing = "--smoke" in sys.argv
-    lock_name = "digibobos-smoke.lock" if testing else "digibobos.lock"
+    lock_name = "digifriends-smoke.lock" if testing else "digifriends-gtk.lock"
     fd = os.open(Path(os.environ["XDG_RUNTIME_DIR"])/lock_name,os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW,0o600)
     try:
         try:
@@ -524,7 +553,7 @@ def main():
             return app.smoke_status if testing else 0
 
         if testing:
-            with tempfile.TemporaryDirectory(prefix="digibobos-language-") as directory:
+            with tempfile.TemporaryDirectory(prefix="digifriends-language-") as directory:
                 return run(Path(directory) / "cosmic-language")
         return run()
     finally:

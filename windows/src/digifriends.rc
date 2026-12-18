@@ -1,5 +1,5 @@
 #include <windows.h>
-1 ICON "digibobos.ico"
+1 ICON "digifriends.ico"
 
 1 VERSIONINFO
  FILEVERSION 1,5,0,0
@@ -11,11 +11,11 @@ BEGIN
  BEGIN
   BLOCK "041604b0"
   BEGIN
-   VALUE "FileDescription", "Digibobos"
+   VALUE "FileDescription", "DigiFriends"
    VALUE "FileVersion", "1.5.0"
-   VALUE "InternalName", "Digibobos"
+   VALUE "InternalName", "DigiFriends"
    VALUE "OriginalFilename", "DigiFriends.exe"
-   VALUE "ProductName", "Digibobos"
+   VALUE "ProductName", "DigiFriends"
    VALUE "ProductVersion", "1.5.0"
   END
  END

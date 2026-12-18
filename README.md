@@ -4,7 +4,7 @@ Português · [English](README.en.md) · [Español](README.es.md)
 
 Lopmon, Veemon e Growlmon passeiam pela área de trabalho. Clique para conversar, arraste para reposicionar e use a bandeja para reunir uma dupla ou o trio. Cada mascote pode ter seu próprio balão e responder de forma independente.
 
-O DigiFriends continua o Digibobos. A atualização preserva os sprites fornecidos, as ações da bandeja e as falas da versão 1.4, e acrescenta 14 interações sobre o Mundo Digital, DigiOvos, dados da RAM e downloads sem energia. As piadas são ficção. O programa não mede o tráfego de downloads.
+O DigiFriends preserva os sprites fornecidos, as ações da bandeja e as falas da versão 1.4, e acrescenta 14 interações sobre o Mundo Digital, DigiOvos, dados da RAM e downloads sem energia. As piadas são ficção. O programa não mede o tráfego de downloads.
 
 ![Lopmon, Growlmon e Veemon na área de trabalho](docs/captura-desktop.png)
 
@@ -13,6 +13,8 @@ Clique em um mascote pra conversar e arraste pra mudar de lugar.
 ![Menu da bandeja do DigiFriends em português](docs/captura-bandeja.png)
 
 Na bandeja, você pode pausar os mascotes, esconder a turma, convidar uma dupla ou o trio e escolher quem fica visível.
+
+**Idioma:** use **Idioma → Português / English / Español**. No modo de janela, esse menu fica em **Controles dos mascotes**. A escolha fica salva, e as falas em inglês e espanhol têm piadas próprias.
 
 ## Estrutura do projeto
 
@@ -25,8 +27,7 @@ Nesta etapa, os pacotes de teste são locais. A publicação em **Releases** dep
 | Sistema | Arquivo | Como abrir |
 | --- | --- | --- |
 | Windows x64 | `DigiFriends.exe` | Abra o executável único. Não precisa extrair outros arquivos. |
-| Linux COSMIC | `DigiFriends-COSMIC-1.5.0.tar.gz` | Extraia, entre na pasta do pacote e execute `bash instalar-menu.sh --instalar`. Abra **Digibobos** no menu. |
-| Linux KDE Plasma 6 | `DigiFriends-KDE-1.5.0.tar.gz` | Extraia, entre na pasta do pacote e execute `bash instalar.sh --check`, depois `bash instalar.sh --instalar`. Abra **Digibobos** no menu. |
+| **Linux x86-64** | `digi-friends` | Abra o executável. Ele escolhe a interface ao detectar a sessão; não precisa executar instalador ou escolher um pacote por ambiente. |
 
 Os pacotes Linux precisam das dependências descritas nas seções abaixo. O Windows foi testado no Wine; o teste nativo ainda está pendente.
 
@@ -45,30 +46,18 @@ Execute **DigiFriends.exe --self-test** numa sessão gráfica para rodar o autot
 
 ## Linux
 
-Instale Rust e Cargo 1.85+, CMake 3.20+ e Python 3. Escolha a edição da sua área de trabalho.
+Abra **`digi-friends`** no gerenciador de arquivos. Se uma cópia baixada perder a permissão de execução, marque **Permitir execução** nas propriedades ou use `chmod +x digi-friends` uma vez. O executável contém o motor e as artes, mas usa **Python 3, GTK 3, PyGObject/GTK introspection e Pycairo** da distribuição. A compilação local para x86-64 requer **glibc 2.35 ou posterior**; em um sistema mais antigo, recompile com uma cadeia de ferramentas compatível.
 
-### COSMIC
+- **COSMIC e KDE Wayland:** tenta mostrar os mascotes direto na área de trabalho se houver *layer-shell* e as bibliotecas GTK Layer Shell e AppIndicator. Se não houver suporte, abre a janela GTK.
+- **GNOME, XFCE, MATE, Cinnamon e outros ambientes:** abre a janela GTK em Wayland ou X11. Os mesmos sprites, cliques, arrastos e falas ficam à disposição. Não precisa instalar extensão de GNOME nem ativar ícone de bandeja. O modo de janela não posiciona mascotes por cima da área de trabalho.
 
-Use Wayland com layer-shell. No CachyOS, as dependências são **python-gobject**, **python-cairo**, **gtk3**, **gtk-layer-shell** e **libappindicator**. No Pop!_OS, use **python3-gi**, **python3-gi-cairo**, **gir1.2-gtk-3.0**, **gir1.2-gtklayershell-0.1** e **gir1.2-appindicator3-0.1**.
+Para compilar, instale Rust e Cargo 1.85+, CMake 3.20+, um compilador C e Python 3. Use uma árvore local de arte compatível:
 
     cmake -S . -B build -DDIGI_ASSET_ROOT="/caminho/para/arte-local"
-    cmake --build build --target digi-cosmic
-    cd build/bundles/Digibobos-COSMIC
-    bash instalar-menu.sh --instalar
+    cmake --build build --target digi-linux
+    ./build/bundles/Linux/digi-friends
 
-Abra **Digibobos** no menu. Se mover a pasta, registre o atalho novamente. Para abrir pelo terminal, use **GDK_BACKEND=wayland /usr/bin/python3 digibobos.py**. Remova a entrada de menu com **bash instalar-menu.sh --desinstalar**.
-
-### KDE Plasma 6
-
-Use Plasma 6, um compilador C++, pkg-config e os arquivos de desenvolvimento de Qt 6 Base e Declarative. No Fedora, instale **gcc-c++**, **pkgconf-pkg-config**, **qt6-qtbase-devel** e **qt6-qtdeclarative-devel**. No CachyOS e Arch, use **gcc**, **pkgconf**, **qt6-base** e **qt6-declarative**.
-
-    cmake -S . -B build -DDIGI_WITH_KDE=ON -DDIGI_ASSET_ROOT="/caminho/para/arte-local"
-    cmake --build build --target digi-kde
-    cd build/bundles/Digibobos-Linux
-    bash instalar.sh --check
-    bash instalar.sh --instalar
-
-Abra **Digibobos** no menu. Para iniciar com a sessão, use **bash instalar.sh --instalar --autostart**. Para desinstalar, feche pela bandeja e execute **bash instalar.sh --desinstalar** no Plasma.
+Para identificar o modo escolhido, use `digi-friends --diagnose`; para testar o modo de janela, use `digi-friends --backend=gtk`. Quem quiser criar uma interface pode começar no [guia da arquitetura Linux](linux/ARQUITETURA.md). O [applet Plasma anterior](linux/kde/LEIA-ME.md) segue disponível para manutenção; ele não é necessário para o executável único.
 
 ## Motor, testes e arte
 

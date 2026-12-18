@@ -13,6 +13,8 @@
 enum { W=308,H=384, BASE=320, SMALL_SCALE=3, TRAY=WM_APP+10, TIMER=1 };
 static DigiWin engine;
 static Pet pets[3];
+typedef struct { RECT box; int frame,mirror,valid; } SpriteRender;
+static SpriteRender lastSprite[3];
 static HWND control;
 static HINSTANCE instance;
 static RECT area;
@@ -21,7 +23,7 @@ static UINT taskbarCreated;
 static HFONT uiFont;
 static int preview,menuOpen,registered,trayShown;
 static wchar_t username[128];
-static HANDLE lock;
+static HANDLE lock,legacyLock;
 static const wchar_t *const names[]={L"Lopmon",L"Veemon",L"Growlmon"};
 
 typedef enum { PORTUGUESE, ENGLISH, SPANISH, LANGUAGE_COUNT } Language;
@@ -87,7 +89,7 @@ static void stop_scene(void){ digi_win_stop(&engine,pets); }
 static void refresh_area(void){
  RECT q; if(!SystemParametersInfoW(SPI_GETWORKAREA,0,&q,0))return;
  area=q;
- for(int i=0;i<3;i++){Pet *p=&pets[i];p->x=limit(p->x,area.left+112,area.right-112);p->y=limit(p->y,area.top+180,area.bottom-18);}
+ for(int i=0;i<3;i++){Pet *p=&pets[i];lastSprite[i].valid=0;p->x=limit(p->x,area.left+112,area.right-112);p->y=limit(p->y,area.top+180,area.bottom-18);}
 }
 static int desktop_visible(void){
  if(preview||menuOpen)return 1;
@@ -137,9 +139,18 @@ static int render(Pet *p){
  int winX=limit(p->x-sw/2,area.left,area.right-sw);
  int winY=limit(p->y-sh+hop,area.top,area.bottom-sh);
  p->spriteBox=(RECT){winX,winY,winX+sw,winY+sh};
+ SpriteRender *last=&lastSprite[p->id];
+ // The window retains its uploaded image even when the caption reuses the DIB.
+ if(last->valid&&last->frame==frame&&last->mirror==mirror&&EqualRect(&last->box,&p->spriteBox))
+   return 1;
  memset(p->out,0,W*sh*4);
  digi_win_sprite(p->out,s,0,sw,sh,mirror);
- return layered(p,p->win,winX,winY,sw,sh);
+ if(!layered(p,p->win,winX,winY,sw,sh)){
+   last->valid=0;
+   return 0;
+ }
+ *last=(SpriteRender){p->spriteBox,frame,mirror,1};
+ return 1;
 }
 
 static int overlap(RECT a,RECT b){
@@ -249,6 +260,7 @@ static void advance(void){
  for(int i=0;i<3;i++){
    Pet *p=&pets[i];int show=active&&seen(p);
    if(!show){
+     lastSprite[i].valid=0;
      if(IsWindowVisible(p->win))ShowWindow(p->win,SW_HIDE);
      if(IsWindowVisible(p->caption))ShowWindow(p->caption,SW_HIDE);
      continue;
@@ -492,8 +504,11 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
  const int keepLanguageTest=!strcmp(args,"--self-test-language-save");
  const int reopenLanguageTest=!strcmp(args,"--self-test-language-reopen");
  preview=test;
- lock=CreateMutexW(0,FALSE,test?L"Local\\DigibobosTest":L"Local\\DigibobosDesktop");
- if(!lock||GetLastError()==ERROR_ALREADY_EXISTS){if(lock)CloseHandle(lock);return test?20:0;}
+ // Hold the old mutex too so either version started first blocks duplicates.
+ legacyLock=CreateMutexW(0,FALSE,test?L"Local\\DigibobosTest":L"Local\\DigibobosDesktop");
+ if(!legacyLock||GetLastError()==ERROR_ALREADY_EXISTS){if(legacyLock)CloseHandle(legacyLock);return test?20:0;}
+ lock=CreateMutexW(0,FALSE,test?L"Local\\DigiFriendsTest":L"Local\\DigiFriendsDesktop");
+ if(!lock||GetLastError()==ERROR_ALREADY_EXISTS){if(lock)CloseHandle(lock);CloseHandle(legacyLock);return test?20:0;}
  SetProcessDPIAware();
  instance=h;
  DWORD initial=GetTickCount();
@@ -502,9 +517,9 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
  if(!GetUserNameW(username,&nameSize))username[0]=0;
  if(!test)language=load_language(settingsPath);
  for(int i=0;i<3;i++)pets[i].last=-1;
- WNDCLASSW c={0};c.lpfnWndProc=handler;c.hInstance=h;c.hCursor=LoadCursorW(0,IDC_ARROW);c.lpszClassName=L"DigibobosPet";
+ WNDCLASSW c={0};c.lpfnWndProc=handler;c.hInstance=h;c.hCursor=LoadCursorW(0,IDC_ARROW);c.lpszClassName=L"DigiFriendsPet";
  if(!RegisterClassW(&c))return 21;
- control=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,L"Digibobos",WS_POPUP,0,0,1,1,0,0,h,0);
+ control=CreateWindowExW(WS_EX_TOOLWINDOW,c.lpszClassName,L"DigiFriends",WS_POPUP,0,0,1,1,0,0,h,0);
  if(!control)return 22;
  registered=1;
  uiFont=CreateFontW(-14,0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Segoe UI");
@@ -527,7 +542,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
  tray.cbSize=sizeof tray;tray.hWnd=control;tray.uID=1;tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;
  tray.uCallbackMessage=TRAY;tray.hIcon=LoadIconW(h,MAKEINTRESOURCEW(1));
  if(!tray.hIcon)tray.hIcon=LoadIconW(0,IDI_APPLICATION);
- lstrcpyW(tray.szTip,L"Digibobos");if(!test)add_tray();
+ lstrcpyW(tray.szTip,L"DigiFriends");if(!test)add_tray();
  engine.next_solo=engine.tick+8500;engine.next_meeting=engine.tick+14000;
  int result=0;
  if(test){
@@ -576,6 +591,11 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
      p->startHop=0;
      speech(p,testOffer.text,&testOffer,10000);
      if(!render(p)||!portrait(p))return 44;
+     // A cache hit leaves the shared sprite/caption DIB alone; a forced miss repaints it.
+     p->out[W-1]=0xdeadbeefu;
+     if(!render(p)||p->out[W-1]!=0xdeadbeefu)return 63;
+     lastSprite[i].valid=0;
+     if(!render(p)||p->out[W-1]!=0)return 64;
    }
    if(!render_captions())return 45;
    for(int i=0;i<3;i++){
@@ -617,5 +637,6 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR args,int show){
  if(uiFont)DeleteObject(uiFont);
  if(registered)UnregisterClassW(c.lpszClassName,instance);
  CloseHandle(lock);
+ CloseHandle(legacyLock);
  return result;
 }

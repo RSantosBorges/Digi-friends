@@ -16,20 +16,37 @@
 #include <cstdio>
 
 namespace {
-const auto plugin = QStringLiteral("io.prismstation.digibobos");
-const auto target = QStringLiteral(
-    "const name='io.prismstation.digibobos'; "
+const auto plugin = QStringLiteral("io.prismstation.digifriends");
+// Only applets created by this tray are managed; never remove manually
+// placed applets or those left by the earlier KDE edition.
+const auto isManaged = QStringLiteral(
+    "const isManaged=p=>{p.currentConfigGroup=['General'];"
+    "return String(p.readConfig('digiFriendsManaged','false'))==='true';}; ");
+const auto target = QStringLiteral("const name='%1'; ").arg(plugin) + isManaged + QStringLiteral(
     "const ds=desktopsForActivity(currentActivity()); "
-    "const d=ds.find(x=>x.widgets(name).length>0)||ds.find(x=>x.screen===0)||ds[0]; "
+    "const d=ds.find(x=>x.widgets(name).some(isManaged))||ds.find(x=>x.screen===0)||ds[0]; "
     "if(!d) throw Error('Área de trabalho não encontrada'); "
-    "let w=d.widgets(name)[0]; ");
+    "let w=d.widgets(name).find(isManaged); ");
 const auto ensure = QStringLiteral(
-    "if(!w) w=d.addWidget(name,28,280,48,48); "
-    "if(!w) throw Error('O widget Digibobos não foi encontrado'); "
-    "w.currentConfigGroup=['General']; ");
-const auto hideAll = QStringLiteral(
-    "const name='io.prismstation.digibobos'; "
-    "desktops().forEach(d=>d.widgets(name).forEach(w=>w.remove())); print('ok');");
+    "if(!w){ "
+    "if(ds.some(x=>x.widgets(name).length>0)) throw Error('Widget manual do DigiFriends'); "
+    "w=d.addWidget(name,28,280,48,48); "
+    "if(!w) throw Error('O widget DigiFriends não foi encontrado'); "
+    "w.currentConfigGroup=['General']; w.writeConfig('digiFriendsManaged',true); "
+    "} w.currentConfigGroup=['General']; ");
+const auto removeManaged = QStringLiteral(
+    "ds.forEach(d=>d.widgets(name).filter(isManaged).forEach(w=>w.remove())); print('ok');");
+const auto applets = QStringLiteral("const name='%1'; const ds=desktops(); ").arg(plugin) + isManaged;
+const auto hideAll = applets + removeManaged;
+const auto removeForUninstall = applets + QStringLiteral(
+    "if(ds.some(d=>d.widgets(name).some(w=>!isManaged(w)))){ print('manual'); } else { ")
+    + removeManaged + QStringLiteral("}");
+const auto widgetConflict = QStringLiteral("const name='%1'; ").arg(plugin) + isManaged + QStringLiteral(
+    // Adapter for an old applet, including one installed by hand.
+    "const old='io.prismstation.digibobos'; "
+    "const ds=desktops(); "
+    "print(ds.some(d=>d.widgets(old).length>0)?'old':"
+    "ds.some(d=>d.widgets(name).some(w=>!isManaged(w)))?'manual':'clear');");
 // Applets are removed by Quit. Keep the user's choice outside any one widget.
 const auto localeKey = QStringLiteral("language");
 constexpr const char *languageIds[] = {"pt", "en", "es"};
@@ -71,7 +88,7 @@ int languageIndex(const QString &value) {
 }
 
 const auto updateLocale = QStringLiteral(
-    "desktops().forEach(d=>d.widgets(name).forEach(p=>{"
+    "desktops().forEach(d=>d.widgets(name).filter(isManaged).forEach(p=>{"
     "p.currentConfigGroup=['General'];p.writeConfig('language','%1');p.reloadConfig();}));");
 
 bool enabledFlag(const QJsonValue &value) {
@@ -109,38 +126,38 @@ int main(int argc,char **argv) {
             return 3;
         }
         if (arg == "--remove-widget") {
-            QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)+"/digibobos.lock");
+            QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)+"/digifriends-kde.lock");
             if (!lock.tryLock(50)) {
-                std::fputs("Feche Digibobos pela bandeja antes de desinstalar.\n",stderr);
+                std::fputs("Feche DigiFriends pela bandeja antes de desinstalar.\n",stderr);
                 return 3;
             }
-            return evaluate(hideAll)=="ok"?0:3;
+            const auto result = evaluate(removeForUninstall);
+            if (result == "manual")
+                std::fputs("Há um widget do DigiFriends adicionado manualmente. Retire-o antes de desinstalar.\n",stderr);
+            return result=="ok"?0:3;
         }
-        std::fputs("Uso: digibobos [--check-plasma | --remove-widget]\n", stderr);
+        std::fputs("Uso: digifriends-kde [--check-plasma | --remove-widget]\n", stderr);
         return 2;
     }
     QApplication app(argc,argv);
-    app.setApplicationName("digibobos");
-    const auto kdeDesktop = plugin + QStringLiteral(".kde");
-    const auto desktopPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-        + QStringLiteral("/applications/") + kdeDesktop + QStringLiteral(".desktop");
-    app.setDesktopFileName(QFileInfo::exists(desktopPath) ? kdeDesktop : plugin);
-    app.setApplicationDisplayName("Digibobos");
+    app.setApplicationName("digifriends-kde");
+    app.setDesktopFileName(plugin + QStringLiteral(".kde"));
+    app.setApplicationDisplayName("DigiFriends");
     QApplication::setQuitOnLastWindowClosed(false);
     if (!installed()) {
-        std::fputs("Instale Digibobos com bash instalar.sh --instalar.\n",stderr);
+        std::fputs("Instale DigiFriends com bash instalar.sh --instalar.\n",stderr);
         return 3;
     }
-    QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)+"/digibobos.lock");
+    QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)+"/digifriends-kde.lock");
     if (!lock.tryLock(50)) return 0;
     auto run=[&](const QString &js){return evaluate(target+js);};
     auto write=[&](const QString &key,const QString &value){
         run(ensure+"w.writeConfig('"+key+"',"+value+"); w.reloadConfig();");
     };
-    const auto iconPath=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/digibobos/icone.png";
+    const auto iconPath=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/digifriends-kde/icone.png";
     QSystemTrayIcon tray(QFileInfo(iconPath).isFile()?QIcon(iconPath):QIcon::fromTheme("face-smile"));
-    tray.setToolTip("Digibobos");
-    // Scope the setting to this KDE edition and its XDG user profile.
+    tray.setToolTip("DigiFriends");
+    // Keep the same settings key as previous KDE builds so the language survives.
     QSettings settings(QSettings::IniFormat, QSettings::UserScope,
                        QStringLiteral("DigiFriends"), QStringLiteral("KDE"));
     int language = languageIndex(settings.value(localeKey).toString());
@@ -212,7 +229,7 @@ int main(int argc,char **argv) {
         if (settings.status() != QSettings::NoError) {
             settings.setValue(localeKey, QString::fromLatin1(languageIds[language]));
             updateMenu();
-            std::fputs("Não foi possível salvar o idioma do Digibobos.\\n", stderr);
+            std::fputs("Não foi possível salvar o idioma do DigiFriends.\\n", stderr);
             return;
         }
         language = selected;
@@ -245,12 +262,28 @@ int main(int argc,char **argv) {
     bool widgetReady=false;
     QObject::connect(&startup,&QTimer::timeout,[&](){
         if (!widgetReady) {
-            const QString name=qEnvironmentVariable("USER",QStringLiteral("amigo"));
-            const auto json=QJsonDocument(QJsonArray{name}).toJson(QJsonDocument::Compact);
-            const auto code = QLatin1String(languageIds[language]);
-            widgetReady = run(ensure + QString("w.writeConfig('accountName',%1[0]);")
-                .arg(QString::fromUtf8(json)) + updateLocale.arg(code) + "print('ok');") == "ok";
-            if (widgetReady) refreshMenu();
+            const auto conflict = evaluate(widgetConflict);
+            if (conflict == "old" || conflict == "manual") {
+                const char *message = conflict == "old"
+                    ? "Feche a edição KDE antiga e remova seu widget antes de usar esta bandeja."
+                    : "Já existe um widget do DigiFriends adicionado manualmente. Retire-o antes de usar esta bandeja.";
+                std::fprintf(stderr, "%s\n", message);
+                if (QSystemTrayIcon::isSystemTrayAvailable() && QSystemTrayIcon::supportsMessages()) {
+                    tray.show();
+                    tray.showMessage("DigiFriends", QString::fromUtf8(message));
+                    QTimer::singleShot(1500, &app, [&app](){ app.exit(3); });
+                } else app.exit(3);
+                startup.stop();
+                return;
+            }
+            if (conflict == "clear") {
+                const QString name=qEnvironmentVariable("USER",QStringLiteral("amigo"));
+                const auto json=QJsonDocument(QJsonArray{name}).toJson(QJsonDocument::Compact);
+                const auto code = QLatin1String(languageIds[language]);
+                widgetReady = run(ensure + QString("w.writeConfig('accountName',%1[0]);")
+                    .arg(QString::fromUtf8(json)) + updateLocale.arg(code) + "print('ok');") == "ok";
+                if (widgetReady) refreshMenu();
+            }
         }
         if (!tray.isVisible() && QSystemTrayIcon::isSystemTrayAvailable()) tray.show();
         if (widgetReady && tray.isVisible()) {startup.stop(); return;}
@@ -258,9 +291,9 @@ int main(int argc,char **argv) {
         startup.stop();
         if (!tray.isVisible()) std::fputs("A bandeja do KDE não está disponível.\n",stderr);
         if (!widgetReady) {
-            std::fputs("Digibobos não encontrou o widget ou a sessão do Plasma.\n",stderr);
+            std::fputs("DigiFriends não encontrou o widget ou a sessão do Plasma.\n",stderr);
             if (tray.isVisible() && QSystemTrayIcon::supportsMessages())
-                tray.showMessage("Digibobos","Não foi possível abrir o widget. Consulte o LEIA-ME.");
+                tray.showMessage("DigiFriends","Não foi possível abrir o widget. Consulte o LEIA-ME.");
             else app.exit(3);
         }
     });

@@ -11,7 +11,7 @@ import traceback
 
 
 def worker(program, expected, selection):
-    spec = importlib.util.spec_from_file_location("digibobos", program)
+    spec = importlib.util.spec_from_file_location("digifriends", program)
     app = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(app)
     status = 0
@@ -49,7 +49,7 @@ def worker(program, expected, selection):
 def main(program):
     program = program.resolve(strict=True)
     test = Path(__file__).resolve()
-    with tempfile.TemporaryDirectory(prefix="digibobos-restart-") as directory:
+    with tempfile.TemporaryDirectory(prefix="digifriends-restart-") as directory:
         profile = Path(directory)
         runtime = profile / "runtime"
         runtime.mkdir(mode=0o700)
@@ -82,5 +82,5 @@ if __name__ == "__main__":
     if len(sys.argv) == 5 and sys.argv[1] == "--worker":
         raise SystemExit(worker(Path(sys.argv[2]), sys.argv[3], sys.argv[4]))
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: python3 idiomas.py /path/to/bundle/digibobos.py")
+        raise SystemExit("Usage: python3 idiomas.py /path/to/bundle/digifriends.py")
     main(Path(sys.argv[1]))

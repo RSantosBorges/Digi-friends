@@ -4,7 +4,7 @@
 
 Lopmon, Veemon and Growlmon roam your desktop. Click to talk, drag to move a friend, or open the tray menu to invite a pair or the trio. Each friend can show a separate speech bubble and respond independently.
 
-DigiFriends continues Digibobos. It preserves the supplied sprites, tray actions and 1.4 dialogue, and adds 14 interactions about the Digital World, Digi-Eggs, RAM data and low-energy downloads. The jokes are fictional. The app does not measure download traffic.
+DigiFriends preserves the supplied sprites, tray actions and 1.4 dialogue, and adds 14 interactions about the Digital World, Digi-Eggs, RAM data and low-energy downloads. The jokes are fictional. The app does not measure download traffic.
 
 ![Lopmon, Growlmon and Veemon on the desktop](docs/captura-desktop.png)
 
@@ -13,6 +13,8 @@ Click a friend to talk or drag them to a new spot.
 ![The DigiFriends tray menu shown in Portuguese](docs/captura-bandeja.png)
 
 Use the tray to pause your friends, hide the group, invite a pair or the trio, and choose who stays visible.
+
+**Language:** choose **Language → Português / English / Español**. In window mode, find this under **Pet controls**. The choice is saved, and the English and Spanish dialogue have their own jokes.
 
 ## Project layout
 
@@ -25,8 +27,7 @@ Test packages are currently local. Publishing them in **Releases** requires clea
 | System | File | How to launch |
 | --- | --- | --- |
 | Windows x64 | `DigiFriends.exe` | Open the standalone executable. No extra files to extract. |
-| Linux COSMIC | `DigiFriends-COSMIC-1.5.0.tar.gz` | Extract it, enter the package folder and run `bash instalar-menu.sh --instalar`. Open **Digibobos** from the app menu. |
-| Linux KDE Plasma 6 | `DigiFriends-KDE-1.5.0.tar.gz` | Extract it, enter the package folder and run `bash instalar.sh --check`, then `bash instalar.sh --instalar`. Open **Digibobos** from the app menu. |
+| **Linux x86-64** | `digi-friends` | Open the executable. It selects the interface for your session; no installer or desktop-specific package selection is needed. |
 
 Linux packages require the dependencies listed below. The Windows build was tested in Wine; native Windows testing is still pending.
 
@@ -45,30 +46,18 @@ Run **DigiFriends.exe --self-test** in a graphical session for the built-in test
 
 ## Linux
 
-Install Rust and Cargo 1.85+, CMake 3.20+ and Python 3. Choose the edition for your desktop.
+Open **`digi-friends`** in your file manager. If a downloaded copy lost its execute permission, allow it in file properties or run `chmod +x digi-friends` once. The executable includes the engine and artwork, but uses your distribution’s **Python 3, GTK 3, PyGObject/GTK introspection, and Pycairo**. The local x86-64 build requires **glibc 2.35 or later**; on older systems, rebuild using a compatible toolchain.
 
-### COSMIC
+- **COSMIC and KDE Wayland:** tries to place the pets directly on the desktop when *layer-shell* and the GTK Layer Shell and AppIndicator libraries are available. If not, it opens the GTK window.
+- **GNOME, XFCE, MATE, Cinnamon, and other desktops:** opens the GTK window on Wayland or X11. Pet sprites, clicking, dragging, and dialogue still work. No GNOME extension or tray icon is necessary. Window mode does not put the pets on top of your desktop.
 
-Use a Wayland session with layer-shell. On CachyOS, use **python-gobject**, **python-cairo**, **gtk3**, **gtk-layer-shell** and **libappindicator**. On Pop!_OS, use **python3-gi**, **python3-gi-cairo**, **gir1.2-gtk-3.0**, **gir1.2-gtklayershell-0.1** and **gir1.2-appindicator3-0.1**.
+To build, install Rust and Cargo 1.85+, CMake 3.20+, a C compiler, and Python 3. Use a compatible local artwork tree:
 
     cmake -S . -B build -DDIGI_ASSET_ROOT="/path/to/local-art"
-    cmake --build build --target digi-cosmic
-    cd build/bundles/Digibobos-COSMIC
-    bash instalar-menu.sh --instalar
+    cmake --build build --target digi-linux
+    ./build/bundles/Linux/digi-friends
 
-Open **Digibobos** from the menu. Register the shortcut again if you move the folder. Run it directly with **GDK_BACKEND=wayland /usr/bin/python3 digibobos.py**. Remove the shortcut with **bash instalar-menu.sh --desinstalar**.
-
-### KDE Plasma 6
-
-Use Plasma 6, a C++ compiler, pkg-config and Qt 6 Base and Declarative development files. Fedora packages include **gcc-c++**, **pkgconf-pkg-config**, **qt6-qtbase-devel** and **qt6-qtdeclarative-devel**. On CachyOS and Arch, use **gcc**, **pkgconf**, **qt6-base** and **qt6-declarative**.
-
-    cmake -S . -B build -DDIGI_WITH_KDE=ON -DDIGI_ASSET_ROOT="/path/to/local-art"
-    cmake --build build --target digi-kde
-    cd build/bundles/Digibobos-Linux
-    bash instalar.sh --check
-    bash instalar.sh --instalar
-
-Open **Digibobos** from the menu. For autostart, use **bash instalar.sh --instalar --autostart**. To uninstall, quit from the tray and run **bash instalar.sh --desinstalar** in Plasma.
+Use `digi-friends --diagnose` to see the selected mode or `digi-friends --backend=gtk` to try window mode. For custom frontends, see the [Linux architecture guide](linux/ARQUITETURA.md). The [legacy Plasma widget](linux/kde/LEIA-ME.md) remains available for maintenance but is not required by the single executable.
 
 ## Engine, tests and artwork
 
