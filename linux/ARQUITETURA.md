@@ -6,8 +6,10 @@ O arquivo de uso é só **`digi-friends`**, um executável ELF. Não é um scrip
 
 1. [`launcher/main.c`](launcher/main.c) lê a sessão atual. A prioridade é `XDG_CURRENT_DESKTOP`, seguida por `XDG_SESSION_DESKTOP` e `DESKTOP_SESSION`. Identificadores como `ubuntu:GNOME` são separados em tokens completos. `XDG_SESSION_TYPE` prevalece; `WAYLAND_DISPLAY` ou `DISPLAY` ajudam quando o tipo não está definido.
 2. **COSMIC/KDE Wayland** tentam primeiro o modo desktop, em [`cosmic/digifriends.py`](cosmic/digifriends.py). O adaptador confirma que tem o protocolo *layer-shell* e que consegue carregar GTK Layer Shell e AppIndicator. Se esse modo não estiver disponível, o C inicia o modo janela.
-3. **GNOME, XFCE, MATE, Cinnamon e desconhecidos** vão diretamente para [`generic/digi_generic.py`](generic/digi_generic.py). Ele usa uma janela normal GTK, em X11 ou Wayland, e oferece os controles também sem bandeja. A janela usa o mesmo catálogo e o mesmo motor dos mascotes.
+3. **GNOME, XFCE, LXQt, Hyprland, MATE, Cinnamon e desconhecidos** vão diretamente para [`generic/digi_generic.py`](generic/digi_generic.py). Ele usa uma janela normal GTK, em X11 ou Wayland, e oferece os controles também sem bandeja. A janela usa o mesmo catálogo e o mesmo motor dos mascotes.
 4. [`kde/`](kde/) continua sendo a opção legada de applet Plasma. O executável unificado não instala applet nem altera a configuração do ambiente.
+
+A janela GTK mede a área útil em pixels lógicos. Quando ela é estreita ou baixa, os controles ficam compactos, mas continuam acessíveis. A escala da área de desenho e a transformação inversa das coordenadas do mouse ficam no adaptador genérico, sem mudança nas medidas lógicas do motor. O inicializador Python transforma falhas de dependência em um código próprio; o C pode mostrar o aviso sem PyGObject enquanto o GTK nativo estiver disponível.
 
 O lançador extrai sua tabela de arquivos para um diretório privado temporário, dentro do cache do usuário quando possível, e o remove ao sair normalmente. Ele chama Python diretamente, sem shell e sem precisar baixar componentes. As preferências PT/EN/ES são compartilhadas pelos dois adaptadores GTK e ficam separadas dos arquivos extraídos.
 

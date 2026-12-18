@@ -2,6 +2,7 @@
 
 #include "payload.h"
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <ftw.h>
@@ -41,8 +42,8 @@ static bool has_token(const char *value, const char *token) {
 static const char *desktop_name(void) {
     const char *vars[] = {getenv("XDG_CURRENT_DESKTOP"), getenv("XDG_SESSION_DESKTOP"),
                           getenv("DESKTOP_SESSION")};
-    const char *names[] = {"COSMIC", "KDE", "Plasma", "GNOME", "XFCE", "MATE", "Cinnamon", "X-Cinnamon"};
-    const char *labels[] = {"COSMIC", "KDE", "KDE", "GNOME", "XFCE", "MATE", "Cinnamon", "Cinnamon"};
+    const char *names[] = {"COSMIC", "KDE", "Plasma", "GNOME", "XFCE", "MATE", "Cinnamon", "X-Cinnamon", "LXQt", "Hyprland"};
+    const char *labels[] = {"COSMIC", "KDE", "KDE", "GNOME", "XFCE", "MATE", "Cinnamon", "Cinnamon", "LXQt", "Hyprland"};
     for (size_t i = 0; i < sizeof(vars) / sizeof(vars[0]); ++i) {
         for (size_t j = 0; j < sizeof(names) / sizeof(names[0]); ++j) {
             if (has_token(vars[i], names[j])) return labels[j];
@@ -154,8 +155,7 @@ static void forward_signal(int signum) {
 
 static int run_backend(const char *root, enum backend backend, enum session session, bool smoke) {
     char script[PATH_MAX];
-    const char *name = backend == BACKEND_LAYER ? "digifriends.py" : "digi_generic.py";
-    if (join_path(script, sizeof(script), root, name) < 0) return 74;
+    if (join_path(script, sizeof(script), root, "bootstrap.py") < 0) return 74;
     fflush(NULL);
     const pid_t child = fork();
     if (child < 0) {
@@ -171,7 +171,9 @@ static int run_backend(const char *root, enum backend backend, enum session sess
         unsetenv("PYTHONHOME");
         // Ignore Python environment/user-site overrides, but preserve the
         // private script directory so the two embedded modules can import.
-        char *args[] = {"python3", "-E", "-s", "-B", script, smoke ? "--smoke" : NULL, NULL};
+        char *args[] = {"python3", "-E", "-s", "-B", script,
+                        backend == BACKEND_LAYER ? "layer" : "gtk",
+                        smoke ? "--smoke" : NULL, NULL};
         if (access("/usr/bin/python3", X_OK) == 0) execv("/usr/bin/python3", args);
         else execvp("python3", args);
         perror("DigiFriends: Python 3");
@@ -189,6 +191,57 @@ static int run_backend(const char *root, enum backend backend, enum session sess
     child_pid = 0;
     return WIFEXITED(status) ? WEXITSTATUS(status) :
            WIFSIGNALED(status) ? 128 + WTERMSIG(status) : 74;
+}
+
+/*
+ * GTK can still show a setup message when its Python bindings are absent.
+ * Load GTK on demand; the ELF remains usable for --diagnose without it.
+ */
+static bool show_native_error(const char *message) {
+    void *gtk = dlopen("libgtk-3.so.0", RTLD_NOW | RTLD_LOCAL);
+    if (!gtk) return false;
+    int (*init)(int *, char ***) = (int (*)(int *, char ***))dlsym(gtk, "gtk_init_check");
+    void *(*create)(void *, int, int, int, const char *, ...) =
+        (void *(*)(void *, int, int, int, const char *, ...))dlsym(gtk, "gtk_message_dialog_new");
+    void (*title)(void *, const char *) = (void (*)(void *, const char *))dlsym(gtk, "gtk_window_set_title");
+    int (*run)(void *) = (int (*)(void *))dlsym(gtk, "gtk_dialog_run");
+    void (*destroy)(void *) = (void (*)(void *))dlsym(gtk, "gtk_widget_destroy");
+    if (!init || !create || !title || !run || !destroy || !init(NULL, NULL)) {
+        dlclose(gtk);
+        return false;
+    }
+    enum { GTK_MESSAGE_ERROR_VALUE = 3, GTK_BUTTONS_CLOSE_VALUE = 2 };
+    void *dialog = create(NULL, 0, GTK_MESSAGE_ERROR_VALUE, GTK_BUTTONS_CLOSE_VALUE, "%s", message);
+    title(dialog, "DigiFriends");
+    run(dialog);
+    destroy(dialog);
+    // GTK can register global callbacks. The launcher exits immediately;
+    // leave the library loaded until then.
+    return true;
+}
+
+static void report_dependencies(bool interactive) {
+    const char *message = "O DigiFriends não pôde abrir porque faltam dependências.\n"
+                          "Confira Python 3, GTK 3, PyGObject e Pycairo na sua distribuição.\n"
+                          "Depois de instalar as dependências, abra o executável de novo.";
+    fprintf(stderr, "DigiFriends: %s\n", message);
+    if (!interactive || show_native_error(message)) return;
+
+    // If GTK itself is unavailable, use an already-installed native notifier
+    // where possible. Never invoke a shell, install anything or need network.
+    const pid_t notifier = fork();
+    if (notifier == 0) {
+        execlp("kdialog", "kdialog", "--title", "DigiFriends", "--error", message, (char *)NULL);
+        if (env_nonempty("DISPLAY"))
+            execlp("xmessage", "xmessage", "-title", "DigiFriends", "-center", message, (char *)NULL);
+        _exit(127);
+    }
+    if (notifier > 0) {
+        int status;
+        child_pid = notifier;
+        while (waitpid(notifier, &status, 0) < 0 && errno == EINTR) {}
+        child_pid = 0;
+    }
 }
 
 int main(int argc, char **argv) {
@@ -245,5 +298,6 @@ int main(int argc, char **argv) {
     }
     if (nftw(directory, remove_bundle_entry, 8, FTW_DEPTH | FTW_PHYS) < 0)
         perror("DigiFriends: limpar arquivos temporários");
+    if (result == 69 || result == 127) report_dependencies(!smoke);
     return result;
 }

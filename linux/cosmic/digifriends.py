@@ -517,8 +517,8 @@ def smoke(app):
                 app.pause_item.activate()
                 assert app.pause_item.get_label() == MENU_TEXT[language]["pause"]
                 assert [key for key, row in app.language_rows.items() if row.get_active()] == [language]
-            print("COSMIC language: PT default and PT/EN/ES tray selection and persistence OK", flush=True)
-            print("Smoke Wayland OK: cliques, três balões, resposta independente, três duplas e trio",flush=True)
+            print("DigiFriends: idiomas PT/EN/ES e persistência da seleção OK", flush=True)
+            print("DigiFriends: cliques, três balões, resposta independente, duplas e trio OK", flush=True)
         except BaseException:
             traceback.print_exc()
             app.smoke_status = 3

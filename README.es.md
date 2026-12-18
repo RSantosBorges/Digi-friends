@@ -49,7 +49,7 @@ Ejecuta **DigiFriends.exe --self-test** en una sesión gráfica para la prueba i
 Abre **`digi-friends`** desde el gestor de archivos. Si una copia descargada perdió el permiso de ejecución, actívalo en las propiedades del archivo o ejecuta `chmod +x digi-friends` una vez. El ejecutable incluye el motor y el arte, pero usa **Python 3, GTK 3, PyGObject/introspección GTK y Pycairo** de tu distribución. La compilación local para x86-64 requiere **glibc 2.35 o posterior**; en sistemas más antiguos, recompila con herramientas compatibles.
 
 - **COSMIC y KDE Wayland:** intenta mostrar las mascotas directamente en el escritorio si están disponibles *layer-shell*, GTK Layer Shell y AppIndicator. Si no, abre la ventana GTK.
-- **GNOME, XFCE, MATE, Cinnamon y otros escritorios:** abre la ventana GTK en Wayland o X11. Puedes usar los mismos sprites, arrastrar las mascotas y conversar con ellas. No necesitas una extensión de GNOME ni un icono en la bandeja. Este modo no coloca las mascotas por encima del escritorio.
+- **GNOME, XFCE, LXQt, Hyprland, MATE, Cinnamon y otros escritorios:** abre la ventana GTK en Wayland o X11. Puedes usar los mismos sprites, arrastrar las mascotas y conversar con ellas. No necesitas una extensión de GNOME ni un icono en la bandeja. Este modo no coloca las mascotas por encima del escritorio. En pantallas pequeñas o con escala alta, la ventana se ajusta al espacio disponible y usa controles compactos. Si falta una dependencia, la aplicación intenta mostrar un aviso y también informa del error en la terminal.
 
 Para compilar, instala Rust y Cargo 1.85+, CMake 3.20+, un compilador C y Python 3. Usa un árbol de arte local compatible:
 

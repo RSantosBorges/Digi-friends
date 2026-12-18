@@ -49,7 +49,7 @@ Run **DigiFriends.exe --self-test** in a graphical session for the built-in test
 Open **`digi-friends`** in your file manager. If a downloaded copy lost its execute permission, allow it in file properties or run `chmod +x digi-friends` once. The executable includes the engine and artwork, but uses your distribution’s **Python 3, GTK 3, PyGObject/GTK introspection, and Pycairo**. The local x86-64 build requires **glibc 2.35 or later**; on older systems, rebuild using a compatible toolchain.
 
 - **COSMIC and KDE Wayland:** tries to place the pets directly on the desktop when *layer-shell* and the GTK Layer Shell and AppIndicator libraries are available. If not, it opens the GTK window.
-- **GNOME, XFCE, MATE, Cinnamon, and other desktops:** opens the GTK window on Wayland or X11. Pet sprites, clicking, dragging, and dialogue still work. No GNOME extension or tray icon is necessary. Window mode does not put the pets on top of your desktop.
+- **GNOME, XFCE, LXQt, Hyprland, MATE, Cinnamon, and other desktops:** opens the GTK window on Wayland or X11. Pet sprites, clicking, dragging, and dialogue still work. No GNOME extension or tray icon is necessary. Window mode does not put the pets on top of your desktop. On small or high-DPI displays, the window fits the available area and uses compact controls. If a dependency is missing, the app tries to display a dialog and also reports the error in the terminal.
 
 To build, install Rust and Cargo 1.85+, CMake 3.20+, a C compiler, and Python 3. Use a compatible local artwork tree:
 

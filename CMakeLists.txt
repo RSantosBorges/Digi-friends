@@ -48,12 +48,14 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
       --art "${DIGI_ASSET_ROOT}" --library "${host_library}" --output "${digi_linux_payload}"
     DEPENDS "${digi_linux_embed}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/artwork.py"
       "${host_library}" ${digi_linux_art}
+      "${digi_launcher_dir}/bootstrap.py"
       "${CMAKE_CURRENT_SOURCE_DIR}/linux/cosmic/digifriends.py"
       "${CMAKE_CURRENT_SOURCE_DIR}/linux/generic/digi_generic.py"
     VERBATIM)
   add_executable(digi-linux EXCLUDE_FROM_ALL linux/launcher/main.c "${digi_linux_payload}")
   add_dependencies(digi-linux digi-core)
   target_include_directories(digi-linux PRIVATE "${digi_launcher_dir}")
+  target_link_libraries(digi-linux PRIVATE "${CMAKE_DL_LIBS}")
   set_target_properties(digi-linux PROPERTIES
     OUTPUT_NAME digi-friends RUNTIME_OUTPUT_DIRECTORY "${bundles}/Linux"
     C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)

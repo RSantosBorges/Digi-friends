@@ -20,6 +20,8 @@ check MATE x11 MATE gtk
 check X-Cinnamon x11 Cinnamon gtk
 check 'NotKDE' wayland generic gtk
 check 'Other' x11 generic gtk
+check LXQt x11 LXQt gtk
+check Hyprland wayland Hyprland gtk
 env -i DISPLAY=:1 XDG_SESSION_DESKTOP=plasma "$app" --diagnose | grep -Fxq 'session=x11'
 env -i WAYLAND_DISPLAY=wayland-1 DESKTOP_SESSION=cosmic "$app" --diagnose | grep -Fxq 'backend=layer (fallback: gtk)'
 env -i "$app" --diagnose --backend=layer | grep -Fxq 'backend=layer'
@@ -27,4 +29,4 @@ if env -i "$app" > /dev/null 2>&1; then
   printf '%s\n' 'Execution without a graphical session erroneously succeeded.' >&2
   exit 1
 fi
-printf '%s\n' '15 session/override checks passed.'
+printf '%s\n' '17 session/override checks passed.'

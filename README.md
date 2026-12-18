@@ -49,7 +49,7 @@ Execute **DigiFriends.exe --self-test** numa sessão gráfica para rodar o autot
 Abra **`digi-friends`** no gerenciador de arquivos. Se uma cópia baixada perder a permissão de execução, marque **Permitir execução** nas propriedades ou use `chmod +x digi-friends` uma vez. O executável contém o motor e as artes, mas usa **Python 3, GTK 3, PyGObject/GTK introspection e Pycairo** da distribuição. A compilação local para x86-64 requer **glibc 2.35 ou posterior**; em um sistema mais antigo, recompile com uma cadeia de ferramentas compatível.
 
 - **COSMIC e KDE Wayland:** tenta mostrar os mascotes direto na área de trabalho se houver *layer-shell* e as bibliotecas GTK Layer Shell e AppIndicator. Se não houver suporte, abre a janela GTK.
-- **GNOME, XFCE, MATE, Cinnamon e outros ambientes:** abre a janela GTK em Wayland ou X11. Os mesmos sprites, cliques, arrastos e falas ficam à disposição. Não precisa instalar extensão de GNOME nem ativar ícone de bandeja. O modo de janela não posiciona mascotes por cima da área de trabalho.
+- **GNOME, XFCE, LXQt, Hyprland, MATE, Cinnamon e outros ambientes:** abre a janela GTK em Wayland ou X11. Os mesmos sprites, cliques, arrastos e falas ficam à disposição. Não precisa instalar extensão de GNOME nem ativar ícone de bandeja. O modo de janela não posiciona mascotes por cima da área de trabalho. Em telas pequenas ou com escala alta, a janela se ajusta à área útil e usa controles compactos. Se faltar uma dependência, o app tenta mostrar um aviso gráfico e também informa o erro no terminal.
 
 Para compilar, instale Rust e Cargo 1.85+, CMake 3.20+, um compilador C e Python 3. Use uma árvore local de arte compatível:
 

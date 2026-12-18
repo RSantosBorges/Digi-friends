@@ -35,6 +35,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     inputs = [
+        ("bootstrap.py", ROOT / "linux/launcher/bootstrap.py"),
         ("digifriends.py", ROOT / "linux/cosmic/digifriends.py"),
         ("digi_generic.py", ROOT / "linux/generic/digi_generic.py"),
         ("libdigi_friends_core.so", args.library),
