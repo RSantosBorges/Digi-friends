@@ -81,7 +81,7 @@ required=(
     "$ui/main.qml" "$ui/Veemon.qml" "$ui/Dueto.js"
     "$ui/DigiEngine/qmldir" "$ui/DigiEngine/libdigi_plasma.so"
 )
-for pose in small-{0..14} portrait-{0..4}; do required+=("$ui/$pose.png"); done
+for pose in small-{0..14} portrait-{0..4}; do required+=("$ui/lopmon/$pose.png"); done
 for pet in veemon growlmon; do
     for pose in front-{0..5} back-{0..5} crouch damage hop sit portrait-{0..2} portrait-hop; do
         required+=("$ui/$pet/$pose.png")

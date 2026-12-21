@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from artwork import ICONS, icon_path
+from artwork import ICONS, LOPMON_FRAMES, icon_path, lopmon_frame
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENE_KEYS = ("0-1", "0-2", "1-2", "0-1-2")
@@ -19,19 +19,27 @@ ADAPTED_LANGUAGES = ("en", "es")
 
 def require(path):
     if not path.exists():
-        raise SystemExit(f"Missing local artwork or build input: {path}. See THIRD_PARTY_ASSETS.md.")
+        raise SystemExit(f"Missing local artwork or build input: {path}.")
     return path
 
 
-def copy_art(source, output, *, skip=()):
+def copy_art(source, output, *, skip=(), lopmon_at=None):
     for item in require(source).iterdir():
-        if item.name in skip:
+        if item.name in skip or (lopmon_at == Path(".") and item.name in LOPMON_FRAMES):
             continue
         destination = output / item.name
-        if item.is_dir():
+        if item.is_dir() and lopmon_at is not None and lopmon_at.parts[:1] == (item.name,):
+            destination.mkdir(parents=True, exist_ok=True)
+            copy_art(item, destination, lopmon_at=Path(*lopmon_at.parts[1:]))
+        elif item.is_dir():
             shutil.copytree(item, destination, dirs_exist_ok=True)
         else:
             shutil.copy2(item, destination)
+    if lopmon_at == Path("."):
+        destination = output / "lopmon"
+        destination.mkdir(parents=True, exist_ok=True)
+        for name in LOPMON_FRAMES:
+            shutil.copy2(require(lopmon_frame(source, name)), destination / name)
 
 
 def scenes():
@@ -87,7 +95,7 @@ def cosmic(args):
     require(artwork)
     for file in ("digifriends.py", "instalar-menu.sh"):
         shutil.copy2(ROOT / "linux" / "cosmic" / file, args.output)
-    copy_art(args.art / "cosmic", args.output, skip=ICONS["cosmic"])
+    copy_art(args.art / "cosmic", args.output, skip=ICONS["cosmic"], lopmon_at=Path("sprites"))
     shutil.copy2(artwork, args.output / icon)
     shutil.copy2(require(args.library), args.output)
 
@@ -99,7 +107,7 @@ def kde(args):
         ROOT / "linux/kde", args.output, dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("engine.rs"),
     )
-    copy_art(args.art / "kde", args.output)
+    copy_art(args.art / "kde", args.output, lopmon_at=Path("widget/contents/ui"))
     ui = args.output / "widget/contents/ui"
     _, new = scenes()
     write_kde_lines(ui / "Dueto.js", new)
@@ -117,7 +125,7 @@ def windows(args):
     build.mkdir(exist_ok=True)
     for file in ("digifriends.c", "digifriends.rc", "windows-engine.h", "embed.py"):
         shutil.copy2(ROOT / "windows" / "src" / file, build)
-    copy_art(args.art / "windows", build, skip=ICONS["windows"])
+    copy_art(args.art / "windows", build, skip=ICONS["windows"], lopmon_at=Path("sprites"))
     shutil.copy2(artwork, build / icon)
     old, _ = scenes()
     for suffix, data in {"": old, **{f".{lang}": data for lang, data in adapted_catalogs().items()}}.items():

@@ -10,6 +10,19 @@ ICONS = {
 }
 
 
+LOPMON_FRAMES = (
+    *(f"small-{i}.png" for i in range(15)),
+    *(f"portrait-{i}.png" for i in range(5)),
+)
+
+
+def lopmon_frame(root: Path, name: str) -> Path:
+    """Read legacy flat artwork only when the per-character frame is absent."""
+    canonical = root / "lopmon" / name
+    legacy = root / name
+    return legacy if not canonical.is_file() and legacy.is_file() else canonical
+
+
 def icon_path(root: Path, edition: str) -> tuple[str, Path]:
     canonical, legacy = ICONS[edition]
     preferred = root / canonical

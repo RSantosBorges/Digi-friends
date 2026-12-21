@@ -507,7 +507,7 @@ PlasmoidItem {
                 y: 24 + (root.crouching ? 0 : root.dragging ? (root.pose === 2 || root.pose === 3 ? -12 : -3) : root.hopOffset)
                 width: 102; height: 96
                 smooth: false
-                source: Qt.resolvedUrl("small-" + index + ".png")
+                source: Qt.resolvedUrl("lopmon/small-" + index + ".png")
                 visible: !root.showPortrait && index === root.spriteFrame
                 fillMode: Image.PreserveAspectFit
             }
@@ -526,7 +526,7 @@ PlasmoidItem {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: root.clickGreeting && hop.running ? -root.hopOffset : 0
                     width: 200; height: 116
-                    source: Qt.resolvedUrl("portrait-" + index + ".png")
+                    source: Qt.resolvedUrl("lopmon/portrait-" + index + ".png")
                     smooth: false
                     visible: index === root.activePortrait
                 }

@@ -22,7 +22,8 @@ with (base/'assets.h').open('w', encoding='utf-8', newline='\n') as f:
     files=[]
     for pet in range(3):
         if not pet:
-            sources=[p/f'small-{i}.png' for i in range(15)]+[p/f'portrait-{i}.png' for i in range(5)]
+            parent = p / 'lopmon'
+            sources = [parent / f'small-{i}.png' for i in range(15)] + [parent / f'portrait-{i}.png' for i in range(5)]
         else:
             parent=p/('veemon' if pet==1 else 'growlmon')
             sources=[parent/f'{kind}-{i}.png' for kind in ('front','back') for i in range(6)]

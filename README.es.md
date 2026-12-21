@@ -22,7 +22,7 @@ La interfaz de [Windows](windows/) está separada de las ediciones Linux para [C
 
 ## Paquetes listos para usar
 
-Por ahora, los paquetes de prueba son locales. Publicarlos en **Releases** requiere confirmar el permiso para redistribuir el material gráfico. El repositorio no incluye ejecutables ni sprites.
+Los ejecutables se generan al compilar. Los recursos gráficos están en `src/assets/`; consulta los créditos y términos del material gráfico. Cada paquete guarda a Lopmon, Veemon y Growlmon en carpetas separadas con sus propios fotogramas y retratos.
 
 | Sistema | Archivo | Cómo abrirlo |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Abre **DigiFriends.exe** y pulsa **Win+D** para ver el escritorio. El ejecutable
 Para compilar, instala Rust y Cargo 1.85+, Zig 0.15.2, CMake 3.20+, Ninja y Python 3 con Pycairo. Abre PowerShell en la carpeta del código. También puedes compilar para Windows desde Linux.
 
     rustup target add x86_64-pc-windows-gnu
-    cmake -S . -B build -G Ninja -DDIGI_ASSET_ROOT="C:/ruta/al/arte-local"
+    cmake -S . -B build -G Ninja
     cmake --build build --target digi-windows
     .\build\bundles\Windows\DigiFriends.exe
 
@@ -51,9 +51,9 @@ Abre **`digi-friends`** desde el gestor de archivos. Si una copia descargada per
 - **COSMIC y KDE Wayland:** intenta mostrar las mascotas directamente en el escritorio si están disponibles *layer-shell*, GTK Layer Shell y AppIndicator. Si no, abre la ventana GTK.
 - **GNOME, XFCE, LXQt, Hyprland, MATE, Cinnamon y otros escritorios:** abre la ventana GTK en Wayland o X11. Puedes usar los mismos sprites, arrastrar las mascotas y conversar con ellas. No necesitas una extensión de GNOME ni un icono en la bandeja. Este modo no coloca las mascotas por encima del escritorio. En pantallas pequeñas o con escala alta, la ventana se ajusta al espacio disponible y usa controles compactos. Si falta una dependencia, la aplicación intenta mostrar un aviso y también informa del error en la terminal.
 
-Para compilar, instala Rust y Cargo 1.85+, CMake 3.20+, un compilador C y Python 3. Usa un árbol de arte local compatible:
+Para compilar, instala Rust y Cargo 1.85+, CMake 3.20+, un compilador C y Python 3. CMake usa `src/assets/` de forma predeterminada. Para usar otro directorio compatible, añade `-DDIGI_ASSET_ROOT=/ruta/al/arte`.
 
-    cmake -S . -B build -DDIGI_ASSET_ROOT="/ruta/al/arte-local"
+    cmake -S . -B build
     cmake --build build --target digi-linux
     ./build/bundles/Linux/digi-friends
 
@@ -63,4 +63,4 @@ Usa `digi-friends --diagnose` para ver el modo elegido o `digi-friends --backend
 
 Rust controla la simulación y la colocación de los bocadillos en Wayland. En Windows controla los encuentros, el movimiento y el dibujo de sprites. En Plasma selecciona diálogos y calcula la geometría de los encuentros. Win32, GTK y Qt/QML conservan los controles nativos. Ejecuta **cargo test --locked** sin arte ni sesión gráfica. Tras configurar CMake, usa **ctest --test-dir build --output-on-failure**.
 
-El código propio se ofrece bajo [MIT](LICENSE). La licencia no cubre sprites, personajes ni iconos de terceros. [Créditos y estructura de los recursos](THIRD_PARTY_ASSETS.md)
+El código propio se ofrece bajo [MIT](LICENSE). La licencia no cubre sprites, personajes ni iconos de terceros.

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import re
 
-from artwork import icon_path
+from artwork import LOPMON_FRAMES, icon_path, lopmon_frame
 
 ROOT = Path(__file__).resolve().parents[1]
 SAFE_COMPONENT = re.compile(r"[a-zA-Z0-9_.-]+")
@@ -21,11 +21,13 @@ FRAMES = tuple(f"{pose}-{i}.png" for pose in ("front", "back") for i in range(6)
 
 
 def assets(root):
-    # Keep the legacy images unchanged; package only the frames the app uses.
-    names = [f"sprites/small-{i}.png" for i in range(15)]
-    names += [f"sprites/portrait-{i}.png" for i in range(5)]
-    names += [f"sprites/{pet}/{frame}" for pet in ("veemon", "growlmon") for frame in FRAMES]
-    return [icon_path(root, "cosmic"), *((name, root / name) for name in names)]
+    sprites = root / "sprites"
+    lopmon = [(f"sprites/lopmon/{name}", lopmon_frame(sprites, name)) for name in LOPMON_FRAMES]
+    others = [
+        (f"sprites/{pet}/{frame}", sprites / pet / frame)
+        for pet in ("veemon", "growlmon") for frame in FRAMES
+    ]
+    return [icon_path(root, "cosmic"), *lopmon, *others]
 
 
 def main():

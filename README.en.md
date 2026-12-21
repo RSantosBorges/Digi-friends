@@ -22,7 +22,7 @@ The [Windows](windows/) interface lives separately from the Linux editions for [
 
 ## Ready-to-run packages
 
-Test packages are currently local. Publishing them in **Releases** requires clearance to redistribute the artwork. The repository does not contain executables or sprites.
+Executables are generated at build time. Artwork lives in `src/assets/`; see the artwork credits and terms. Each package keeps Lopmon, Veemon and Growlmon in separate folders with their own frames and portraits.
 
 | System | File | How to launch |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Open **DigiFriends.exe** and press **Win+D** to see the desktop. This is a stand
 Building requires Rust and Cargo 1.85+, Zig 0.15.2, CMake 3.20+, Ninja and Python 3 with Pycairo. Open PowerShell in the source directory. You can build the same Windows target from Linux.
 
     rustup target add x86_64-pc-windows-gnu
-    cmake -S . -B build -G Ninja -DDIGI_ASSET_ROOT="C:/path/to/local-art"
+    cmake -S . -B build -G Ninja
     cmake --build build --target digi-windows
     .\build\bundles\Windows\DigiFriends.exe
 
@@ -51,9 +51,9 @@ Open **`digi-friends`** in your file manager. If a downloaded copy lost its exec
 - **COSMIC and KDE Wayland:** tries to place the pets directly on the desktop when *layer-shell* and the GTK Layer Shell and AppIndicator libraries are available. If not, it opens the GTK window.
 - **GNOME, XFCE, LXQt, Hyprland, MATE, Cinnamon, and other desktops:** opens the GTK window on Wayland or X11. Pet sprites, clicking, dragging, and dialogue still work. No GNOME extension or tray icon is necessary. Window mode does not put the pets on top of your desktop. On small or high-DPI displays, the window fits the available area and uses compact controls. If a dependency is missing, the app tries to display a dialog and also reports the error in the terminal.
 
-To build, install Rust and Cargo 1.85+, CMake 3.20+, a C compiler, and Python 3. Use a compatible local artwork tree:
+To build, install Rust and Cargo 1.85+, CMake 3.20+, a C compiler, and Python 3. CMake uses `src/assets/` by default. To use a different compatible artwork directory, pass `-DDIGI_ASSET_ROOT=/path/to/artwork`.
 
-    cmake -S . -B build -DDIGI_ASSET_ROOT="/path/to/local-art"
+    cmake -S . -B build
     cmake --build build --target digi-linux
     ./build/bundles/Linux/digi-friends
 
@@ -63,4 +63,4 @@ Use `digi-friends --diagnose` to see the selected mode or `digi-friends --backen
 
 Rust handles simulation and bubble placement on Wayland. On Windows, it handles encounters, movement and sprite drawing. In Plasma, it selects lines and calculates encounter geometry. Win32, GTK and Qt/QML keep the native controls. Run **cargo test --locked** without artwork or a graphical session. After configuring with CMake, use **ctest --test-dir build --output-on-failure**.
 
-The project’s own code is available under [MIT](LICENSE). The code license does not cover third-party sprites, characters or icons. [Artwork credits and file layout](THIRD_PARTY_ASSETS.md)
+The project’s own code is available under [MIT](LICENSE). The code license does not cover third-party sprites, characters or icons.

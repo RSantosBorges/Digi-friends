@@ -57,7 +57,7 @@ MENU_TEXT = {
 }
 COLORS = ((.92, .65, .76), (.51, .79, 1), (1, .57, .50))
 GROUPS = ((0, 1), (0, 2), (1, 2), (0, 1, 2))
-LOPMON = tuple(f"small-{i}.png" for i in range(15)) + tuple(f"portrait-{i}.png" for i in range(5))
+LOPMON = tuple(f"lopmon/small-{i}.png" for i in range(15)) + tuple(f"lopmon/portrait-{i}.png" for i in range(5))
 FRAMES = (tuple(f"{pose}-{i}.png" for pose in ("front", "back") for i in range(6))
           + ("crouch.png", "hop.png", "sit.png", "portrait-0.png", "portrait-1.png",
              "portrait-2.png", "portrait-hop.png", "damage.png"))
